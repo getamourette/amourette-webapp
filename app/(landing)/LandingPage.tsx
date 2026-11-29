@@ -13,7 +13,7 @@ import { landingStrings, type Marked } from "@/lib/landing-strings";
 import { landingAmount, landingBookingHref, landingDate, landingPlace, landingTime, type LandingNight } from "@/lib/landing-night";
 import { INSTAGRAM_URL, type Locale } from "@/lib/strings";
 import { setPreferredLocale } from "@/lib/useLocale";
-import { WaitlistForm } from "@/app/WaitlistForm";
+import { InvalidEmailError, isValidEmail, subscribeEmail } from "@/lib/waitlist";
 import { t } from "@/lib/strings";
 import styles from "./landing.module.css";
 
@@ -85,7 +85,6 @@ export function LandingPage({ locale }: { locale: Locale }) {
           {next.state === "open"
             ? <Ticket locale={locale} night={next.night} href={next.href} amount={amount} />
             : <SoonTicket locale={locale} loading={next.state === "loading"} />}
-          {next.state === "none" && <div className={styles.waitlist}><Waitlist locale={locale} /></div>}
         </div>
 
         <Steps locale={locale} />
@@ -154,26 +153,68 @@ function Ticket({ locale, night, href, amount }: { locale: Locale; night: Landin
   </article>;
 }
 
-// No night open yet (or still loading): the same ticket, without a date to sell.
+// No night can be booked (#609), or it is still loading: the same ticket,
+// waiting for its date, with the announcement email form where the booking
+// button would be. While loading, only the empty ticket shows, so a visitor
+// about to see a night never sees the form flash first.
+type Notify = "idle" | "sending" | "invalid" | "error" | "done" | "already";
+
 function SoonTicket({ locale, loading }: { locale: Locale; loading: boolean }) {
   const s = landingStrings[locale];
+  const consent = t[locale].landing;
+  const newTab = legalLabels[locale].newTab;
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<Notify>("idle");
+  const result = useRef<HTMLParagraphElement>(null);
+  const saved = status === "done" || status === "already";
+
+  // The form is replaced by the confirmation: keep focus on the page.
+  useEffect(() => { if (saved) result.current?.focus(); }, [saved]);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (status === "sending") return;
+    if (!isValidEmail(email)) { setStatus("invalid"); return; }
+    setStatus("sending");
+    try {
+      const { alreadySubscribed } = await subscribeEmail(email, locale, "landing");
+      setStatus(alreadySubscribed ? "already" : "done");
+    } catch (error) {
+      setStatus(error instanceof InvalidEmailError ? "invalid" : "error");
+    }
+  }
+
+  const problem = status === "invalid" ? consent.waitlistInvalid : status === "error" ? consent.waitlistError : null;
   return <article className={styles.ticket} aria-busy={loading} aria-label={loading ? s.loading : s.soonTitle}>
     <div className={styles.tMain}>
       <div className={styles.tTop}>
         <Image src="/brand/amourette-emblem-ruby.svg" alt="" width={645} height={520} unoptimized className={styles.tEmb} />
+        {!loading && <span className={styles.tCity}>{s.soonCity}</span>}
       </div>
-      <div style={loading ? { visibility: "hidden" } : undefined}>
+      <div className={styles.soonBody} style={loading ? { visibility: "hidden" } : undefined}>
         <p className={styles.tDate}>{s.soonTitle}</p>
-        <p className={styles.soonLead} style={{ marginTop: 12 }}>{s.soonLead}</p>
+        <p className={styles.soonDate}>{s.soonDate}</p>
+        <p className={styles.soonVenue}>{s.soonVenue}</p>
+        {saved && <span className={styles.doneStamp} aria-hidden="true">{s.doneStamp}</span>}
       </div>
     </div>
+    {!loading && <>
+      <div className={styles.perf} aria-hidden="true"><span className={`${styles.notch} ${styles.notchL}`} /><span className={`${styles.notch} ${styles.notchR}`} /></div>
+      <div className={styles.tStub}>
+        {saved
+          ? <p ref={result} tabIndex={-1} role="status" className={styles.notifyDone}>{status === "already" ? s.notifyAlready : s.notifyDone}</p>
+          : <form className={styles.notify} onSubmit={submit} noValidate>
+            <label htmlFor="landing-email" className={styles.notifyLabel}>{s.emailLabel}</label>
+            <input id="landing-email" className={styles.field} type="email" inputMode="email" autoComplete="email" value={email}
+              placeholder={s.emailPlaceholder} aria-invalid={status === "invalid"} aria-describedby="landing-email-help"
+              onChange={e => { setEmail(e.target.value); if (problem) setStatus("idle"); }} />
+            <button type="submit" className={styles.btn} disabled={status === "sending"}>{s.notify}</button>
+            <p id="landing-email-help" aria-live="polite" className={problem ? styles.notifyProblem : styles.fine}>{problem ?? consent.waitlistHelp}</p>
+          </form>}
+        <InstagramLink className={styles.notifyIg}><InstagramIcon /><span>{s.follow}</span><span className={styles.srOnly}> ({newTab})</span></InstagramLink>
+      </div>
+    </>}
   </article>;
-}
-
-function Waitlist({ locale }: { locale: Locale }) {
-  const l = t[locale].landing;
-  return <WaitlistForm locale={locale} strings={{ label: l.waitlistLabel, placeholder: l.waitlistPlaceholder, help: l.waitlistHelp,
-    cta: l.waitlistCta, successText: l.waitlistSuccess, alreadyText: l.waitlistAlready, invalidText: l.waitlistInvalid, errorText: l.waitlistError }} />;
 }
 
 function Steps({ locale }: { locale: Locale }) {

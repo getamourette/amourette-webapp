@@ -3290,3 +3290,15 @@ limit. The guest's path at the door gains no step.
 | `POST /api/profile-photo/review` | Removed (404). | The optional vision review is server-internal (`lib/server/photo-review.ts`) and runs only inside publication, on the copy publication prepared; a disapproved photo still gets 422. |
 
 Tests: `scripts/test-anonymous-abuse-quotas.mts`.
+
+### Landing waiting ticket (#609, 2026-11-29)
+
+The landing email form moves into the waiting ticket shown when no night can be
+booked. Its input contract is unchanged: one email field, no native validation,
+`isValidEmail` checked before any request (refusal shown under the field, no
+request sent), then `subscribeEmail(email, locale, "landing")`, whose route and
+service RPC remain authoritative and choose `landing-night-announcements-v2`.
+A 400 reads as the invalid message; any other failure keeps the typed address
+and can be retried. `tests/onboarding/landing.spec.ts` covers the refusal before
+request, the failed save and retry, and the saved and already-listed results.
+

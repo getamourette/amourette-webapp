@@ -6,7 +6,7 @@ import { t } from '../../lib/strings';
 // #603: the landing page sells the next upcoming night. Its booking button is read
 // from the data (never a hardcoded night), is on the first screen of a small
 // phone, relays the posted link it was opened from, and gives way to the
-// waitlist when no night can be booked.
+// waiting ticket and its email form when no night can be booked (#609).
 const night = '7f9c1e9a-3b1d-4c55-9a51-2f7d3c1b8e10';
 const event = {
   night_id: night, venue_name: 'Amalgam', city: 'Paris', address: '50 rue Léon Frot, Paris 11e', timezone: 'Europe/Paris',
@@ -65,10 +65,65 @@ test('an unknown, empty or repeated link channel is not relayed', async ({ conte
 });
 
 for (const [name, next] of [['no night is open', { event: null }], ['the next night cannot be read', 'unavailable']] as const) {
-  test(`the waitlist replaces the booking button when ${name}`, async ({ context, page }) => {
+  test(`the waiting ticket replaces the booking button when ${name}`, async ({ context, page }) => {
+    const s = landingStrings.fr;
     await openLanding(context, page, next);
-    await expect(page.getByLabel(t.fr.landing.waitlistLabel)).toBeVisible();
-    await expect(page.getByRole('heading', { level: 1, name: landingStrings.fr.headline })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: s.headline })).toBeVisible();
+    await expect(page.getByRole('article', { name: s.soonTitle })).toContainText(s.soonDate);
     await expect(page.locator('a[href^="/events/"]')).toHaveCount(0);
+    // #609: the email field and its button sit in the ticket, on the first screen.
+    await expect(page.getByLabel(s.emailLabel)).toBeVisible();
+    const button = page.getByRole('button', { name: s.notify });
+    const box = (await button.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(600);
+    await expect(page.getByText(t.fr.landing.waitlistHelp)).toBeVisible();
   });
 }
+
+// #609: the announcement email is saved with the landing consent, then the
+// ticket is stamped "on the list". An already known address reads differently.
+for (const locale of ['fr', 'en'] as const) {
+  for (const already of [false, true]) {
+    test(`leaving an email stamps the waiting ticket (${locale}, ${already ? 'already listed' : 'new'})`, async ({ context, page }) => {
+      const s = landingStrings[locale];
+      const bodies: unknown[] = [];
+      await context.route('**/api/email/subscribe', route => {
+        bodies.push(route.request().postDataJSON());
+        return route.fulfill({ json: { alreadySubscribed: already, email: 'guest@example.com' } });
+      });
+      await openLanding(context, page, { event: null }, '', locale);
+      await page.getByLabel(s.emailLabel).fill(' Guest@Example.com ');
+      await page.getByRole('button', { name: s.notify }).click();
+      await expect(page.getByRole('status')).toHaveText(already ? s.notifyAlready : s.notifyDone);
+      await expect(page.getByRole('status')).toBeFocused();
+      await expect(page.getByText(s.doneStamp)).toBeVisible();
+      await expect(page.getByLabel(s.emailLabel)).toHaveCount(0);
+      expect(bodies).toEqual([{ email: 'guest@example.com', locale, source: 'landing' }]);
+    });
+  }
+}
+
+test('an invalid email is refused before any request, and a failed save can be retried', async ({ context, page }) => {
+  const s = landingStrings.fr;
+  let calls = 0;
+  await context.route('**/api/email/subscribe', route => {
+    calls += 1;
+    return calls === 1 ? route.fulfill({ status: 503, json: { error: 'unavailable' } }) : route.fulfill({ json: { alreadySubscribed: false, email: 'guest@example.com' } });
+  });
+  await openLanding(context, page, { event: null });
+  const field = page.getByLabel(s.emailLabel), button = page.getByRole('button', { name: s.notify });
+  await field.fill('guest@');
+  await button.click();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText(t.fr.landing.waitlistInvalid)).toBeVisible();
+  expect(calls).toBe(0);
+
+  await field.fill('guest@example.com');
+  await expect(page.getByText(t.fr.landing.waitlistHelp)).toBeVisible();
+  await button.click();
+  await expect(page.getByText(t.fr.landing.waitlistError)).toBeVisible();
+  await expect(page.getByText(s.doneStamp)).toHaveCount(0);
+  await button.click();
+  await expect(page.getByRole('status')).toHaveText(s.notifyDone);
+  expect(calls).toBe(2);
+});

@@ -21,8 +21,20 @@ export type LandingStrings = {
   stamp: readonly [string, string];
   book: string;
   fine: string;
+  // No night can be booked (#609): the same ticket, waiting for its date, with
+  // the announcement email form in its stub. The consent sentence under the
+  // field is not here: it is the recorded landing consent copy
+  // (`landing-night-announcements-v2`), kept verbatim in `t[locale].landing`.
+  soonCity: string;
   soonTitle: string;
-  soonLead: string;
+  soonDate: string;
+  soonVenue: string;
+  emailLabel: string;
+  emailPlaceholder: string;
+  notify: string;
+  notifyDone: string;
+  notifyAlready: string;
+  doneStamp: string;
   loading: string;
   stepsTitle: string;
   steps: readonly { title: string; text: string }[];
@@ -63,8 +75,16 @@ export const landingStrings: Record<Locale, LandingStrings> = {
     stamp: ["Entrée", "gratuite"],
     book: "Réserver sa place",
     fine: "Entrée gratuite · {amount} de caution remboursés sur ta carte à l'arrivée.",
-    soonTitle: "Bientôt à Paris",
-    soonLead: "La prochaine soirée est annoncée sur Instagram et par e-mail.",
+    soonCity: "Paris",
+    soonTitle: "Prochaine soirée",
+    soonDate: "Date à venir",
+    soonVenue: "Un bar à Paris",
+    emailLabel: "Ton e-mail",
+    emailPlaceholder: "toi@exemple.fr",
+    notify: "Recevoir la date",
+    notifyDone: "C'est noté. On t'écrit dès que la prochaine soirée est annoncée.",
+    notifyAlready: "C'est déjà noté. On te prévient dès la prochaine soirée.",
+    doneStamp: "Sur la liste",
     loading: "Chargement de la prochaine soirée",
     stepsTitle: "Comment ça se passe",
     steps: [
@@ -108,8 +128,16 @@ export const landingStrings: Record<Locale, LandingStrings> = {
     stamp: ["Free", "entry"],
     book: "Book your spot",
     fine: "Free entry · {amount} deposit refunded to your card when you arrive.",
-    soonTitle: "Coming soon to Paris",
-    soonLead: "The next night is announced on Instagram and by email.",
+    soonCity: "Paris",
+    soonTitle: "Next night",
+    soonDate: "Date to come",
+    soonVenue: "A bar in Paris",
+    emailLabel: "Your email",
+    emailPlaceholder: "you@example.com",
+    notify: "Get the date",
+    notifyDone: "All set. We'll write as soon as the next night is announced.",
+    notifyAlready: "Already noted. We'll let you know about the next night.",
+    doneStamp: "On the list",
     loading: "Loading the next night",
     stepsTitle: "How it works",
     steps: [
@@ -153,8 +181,16 @@ export const landingStrings: Record<Locale, LandingStrings> = {
     stamp: ["Entrada", "gratis"],
     book: "Reservar plaza",
     fine: "Entrada gratis · {amount} de depósito reembolsados en tu tarjeta al llegar.",
-    soonTitle: "Pronto en París",
-    soonLead: "La próxima noche se anuncia en Instagram y por correo.",
+    soonCity: "París",
+    soonTitle: "Próxima noche",
+    soonDate: "Sin fecha aún",
+    soonVenue: "Un bar en París",
+    emailLabel: "Tu email",
+    emailPlaceholder: "tu@ejemplo.com",
+    notify: "Recibir la fecha",
+    notifyDone: "Anotado. Te escribimos en cuanto se anuncie la próxima noche.",
+    notifyAlready: "Ya lo tenemos. Te avisamos de la próxima noche.",
+    doneStamp: "En la lista",
     loading: "Cargando la próxima noche",
     stepsTitle: "Cómo funciona",
     steps: [
