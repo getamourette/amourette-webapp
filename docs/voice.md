@@ -52,11 +52,20 @@ Keep the primary booking button clearly visible near the top on mobile.
 
 ### Hero
 
-Since #603 the hero is the headline then a ticket for the next night (date, `au bar <venue>`, address, hours, deposit, refund on arrival). The former eyebrow and subhead are no longer shown (`docs/decisions/2026-11-28-landing-billet-doux.md`); `Bientôt à Paris` titles the ticket when no night can be booked.
+Since #603 the hero is the headline then a ticket for the next night (date, `au bar <venue>`, address, hours, deposit, refund on arrival). The former eyebrow and subhead are no longer shown (`docs/decisions/2026-11-28-landing-billet-doux.md`). When no night can be booked, the ticket waits for its date (see "No night to book" below).
 
 - **Headline:** `Savoir si tu lui plais aussi.`
 - **CTA:** `Réserver sa place`
 - **Line under CTA:** `Entrée gratuite · 10 € de caution remboursés sur ta carte à l'arrivée.`
+
+### No night to book (#609)
+
+The same ticket, waiting for its date, with the email form in its stub (`docs/decisions/2026-11-29-landing-no-night-state.md`).
+
+- **Ticket:** `Prochaine soirée`, handwritten `Date à venir`, then `Un bar à Paris`.
+- **Field:** label `Ton e-mail`, button `Recevoir la date`.
+- **Under the button:** the recorded landing consent sentence, verbatim: `Laisse ton email pour connaître les prochaines soirées. Tu peux te désinscrire à tout moment.` Changing it needs a new consent version (`lib/email-subscriptions.ts`) and its migration.
+- **Once saved:** a `Sur la liste` stamp and `C'est noté. On t'écrit dès que la prochaine soirée est annoncée.` An address already on the list reads `C'est déjà noté. On te prévient dès la prochaine soirée.`
 
 ### How it works
 

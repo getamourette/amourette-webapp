@@ -57,12 +57,7 @@ type Dict = {
     editProfile: string;
     // Cold-acquisition waitlist (feeds email_subscriptions, #105), shown on the
     // landing page while no night is open for booking (#603).
-    waitlistLabel: string;
-    waitlistPlaceholder: string;
     waitlistHelp: string;
-    waitlistCta: string;
-    waitlistSuccess: string;
-    waitlistAlready: string;
     waitlistInvalid: string;
     waitlistError: string;
     // Footer link to the public Instagram account (#345).
@@ -436,12 +431,7 @@ export const t: Record<Locale, Dict> = {
       returningLead: "Scan the bar’s QR to join tonight.",
       yourProfile: "Your profile",
       editProfile: "Edit my profile",
-      waitlistLabel: "Want to join an Amourette night?",
-      waitlistPlaceholder: "you@email.com",
       waitlistHelp: "Leave your email to hear about upcoming nights. You can unsubscribe anytime.",
-      waitlistCta: "Keep me posted",
-      waitlistSuccess: "All set. We’ll let you know about upcoming nights.",
-      waitlistAlready: "You’re already on the list. We’ll keep you posted.",
       waitlistInvalid: "Enter a valid email address.",
       waitlistError: "Couldn’t save your email. Try again in a moment.",
       instagram: "Follow us on Instagram",
@@ -783,12 +773,7 @@ export const t: Record<Locale, Dict> = {
       returningLead: "Scanne le QR du bar pour rejoindre la soirée.",
       yourProfile: "Ton profil",
       editProfile: "Modifier mon profil",
-      waitlistLabel: "Envie de venir à une soirée Amourette ?",
-      waitlistPlaceholder: "toi@email.com",
       waitlistHelp: "Laisse ton email pour connaître les prochaines soirées. Tu peux te désinscrire à tout moment.",
-      waitlistCta: "Me prévenir",
-      waitlistSuccess: "C’est noté. On te prévient des prochaines soirées.",
-      waitlistAlready: "Tu es déjà sur la liste. On te tient au courant.",
       waitlistInvalid: "Entre une adresse email valide.",
       waitlistError: "Impossible d’enregistrer ton email. Réessaie dans un instant.",
       instagram: "Suis-nous sur Instagram",
@@ -1136,12 +1121,7 @@ export const t: Record<Locale, Dict> = {
       returningLead: "Escanea el QR del bar para unirte a la noche.",
       yourProfile: "Tu perfil",
       editProfile: "Editar mi perfil",
-      waitlistLabel: "¿Quieres venir a una noche de Amourette?",
-      waitlistPlaceholder: "tu@email.com",
       waitlistHelp: "Deja tu email para enterarte de las próximas noches. Puedes darte de baja cuando quieras.",
-      waitlistCta: "Avísame",
-      waitlistSuccess: "Listo. Te avisaremos de las próximas noches.",
-      waitlistAlready: "Ya estás en la lista. Te mantendremos al tanto.",
       waitlistInvalid: "Introduce una dirección de email válida.",
       waitlistError: "No hemos podido guardar tu email. Inténtalo de nuevo en un momento.",
       instagram: "Síguenos en Instagram",
