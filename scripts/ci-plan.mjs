@@ -44,7 +44,7 @@ function suitesFor(path) {
     || path.startsWith('components/booking/') || path === 'components/ReservationQr.tsx'
     || /^lib\/(?:server\/launch-|launch-|booking|cancellation-strings\.|survey-strings\.|reservation-configuration\.)[^/]*$/.test(path)) return operations;
   if (path.startsWith('app/legal/') || path.startsWith('app/privacy/') || path.startsWith('app/terms/') || path === 'components/LegalDocument.tsx') return legal;
-  if (path === 'app/page.tsx' || path.startsWith('app/(landing)/') || path.startsWith('app/email-preferences/') || path.startsWith('app/unsubscribe/') || path.startsWith('app/api/email/') || path.startsWith('app/api/unsubscribe/') || ['lib/waitlist.ts', 'lib/email-subscriptions.ts', 'lib/resend-webhook.ts', 'lib/email-transport-policy.ts', 'lib/server/email-delivery.ts', 'lib/server/email-links.ts'].includes(path)) return ['tests/validation/api.spec.ts'];
+  if (path === 'app/page.tsx' || path.startsWith('app/(landing)/') || path === 'app/WaitlistForm.tsx' || path.startsWith('app/email-preferences/') || path.startsWith('app/unsubscribe/') || path.startsWith('app/api/email/') || path.startsWith('app/api/unsubscribe/') || ['lib/waitlist.ts', 'lib/email-subscriptions.ts', 'lib/resend-webhook.ts', 'lib/email-transport-policy.ts', 'lib/server/email-delivery.ts', 'lib/server/email-links.ts'].includes(path)) return ['tests/validation/api.spec.ts'];
   // A changed spec runs itself, in any current or future suite folder. Shared
   // helpers and fixtures are not specs and still run everything.
   if (isSpec(path)) return [path];
