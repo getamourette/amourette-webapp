@@ -101,7 +101,7 @@ export function NightPage({ nightId }: { nightId: string }) {
   useEffect(() => {
     if (!editing || !venueId) return;
     let active = true;
-    void supabase.from("venue_nights").select("id,venue_id,waiting_opens_at,closes_at")
+    void supabase.from("venue_nights").select("id,venue_id,waiting_opens_at,closes_at,terminal_at")
       .eq("venue_id", venueId).neq("id", nightId).then(({ data, error }) => {
         if (!active) return;
         if (error) { setOverlapError("Could not load this venue’s other nights. Try again before editing the schedule."); return; }

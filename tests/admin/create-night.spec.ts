@@ -21,7 +21,7 @@ async function creation(page: Page, query = `?venue=${venueId}`) {
     { id: newYorkId, name: "New York Salon", slug: "new-york-salon", city: "New York", timezone: "America/New_York", is_test_venue: false },
   ];
   const state = {
-    nights: [] as { id: string; venue_id: string; waiting_opens_at: string; guaranteed_launch_at: string; closes_at: string; launch_threshold: number; status: string; opened_at: null; terminal_at: null; terminal_reason: null }[],
+    nights: [] as { id: string; venue_id: string; waiting_opens_at: string; guaranteed_launch_at: string; closes_at: string; launch_threshold: number; status: string; opened_at: null; terminal_at: string | null; terminal_reason: string | null }[],
     commands: [] as { endpoint: string; payload: Record<string, unknown> }[],
     reads: [] as { endpoint: string; venue: string | null; select: string | null }[],
     failSchedule: false, failReservations: false, failOverlap: false, reservationRefusal: "Synthetic reservation refusal",
@@ -118,7 +118,7 @@ test("walk-in creation uses the venue's zone and navigates to the new overview",
   await scheduled(page);
   await expect(page.getByRole("status")).toContainText("Night scheduled.");
   expect(state.commands).toEqual([{ endpoint: "schedule_venue_night", payload: schedulePayload }]);
-  expect(state.reads.filter(read => read.venue)).toEqual([{ endpoint: "venue_nights", venue: `eq.${venueId}`, select: "id,venue_id,waiting_opens_at,closes_at" }]);
+  expect(state.reads.filter(read => read.venue)).toEqual([{ endpoint: "venue_nights", venue: `eq.${venueId}`, select: "id,venue_id,waiting_opens_at,closes_at,terminal_at" }]);
   await expect(page.getByRole("button", { name: "Set up reservations" })).toBeVisible();
   await page.getByRole("navigation", { name: "Night navigation" }).getByRole("link", { name: "Le Salon", exact: true }).click();
   await expect(page.getByRole("link", { name: /View night Fri.*23 Oct/ })).toBeVisible();
@@ -165,6 +165,16 @@ test("step validation refuses empty fields, launch order, overlap and threshold 
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.locator("#date-error")).toContainText("overlaps");
   expect(state.commands).toHaveLength(0);
+});
+
+test("a cancelled night on the same slot does not block scheduling its replacement", async ({ page }) => {
+  const state = await creation(page);
+  // The database only forbids overlap between non-terminal nights, so the form must not refuse this.
+  state.nights.push({ id: "00000000-0000-4000-8000-000000000012", venue_id: venueId, waiting_opens_at: schedulePayload.p_waiting_opens_at, guaranteed_launch_at: schedulePayload.p_guaranteed_launch_at, closes_at: schedulePayload.p_closes_at, launch_threshold: 4, status: "closed", opened_at: null, terminal_at: "2026-09-30T10:00:00Z", terminal_reason: "cancelled" });
+  await review(page);
+  await page.getByRole("button", { name: "Schedule night", exact: true }).click();
+  await scheduled(page);
+  expect(state.commands).toEqual([{ endpoint: "schedule_venue_night", payload: schedulePayload }]);
 });
 
 test("reservation choice is explicit and capacity/deposit bounds refuse effects", async ({ page }) => {
