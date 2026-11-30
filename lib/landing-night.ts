@@ -7,10 +7,18 @@ import type { Locale } from "./strings";
 // the posted link it was opened from. `via` follows the contract of the event
 // page (#561): one value from the closed set, anything else (missing, unknown,
 // repeated) is dropped without feedback. Nothing is stored.
-export function landingBookingHref(night: string, search: string): string {
+function relayedVia(search: string): string {
   const values = new URLSearchParams(search).getAll("via");
   const channel = values.length === 1 ? bookingChannel(values[0]) : null;
-  return `/events/${night}${channel ? `?via=${channel}` : ""}`;
+  return channel ? `?via=${channel}` : "";
+}
+export function landingBookingHref(night: string, search: string): string {
+  return `/events/${night}${relayedVia(search)}`;
+}
+// #620: the stable /reserver link falls back to the landing page when no night is
+// shown there, relaying the same channel so the waitlist keeps its provenance.
+export function landingHref(search: string): string {
+  return `/${relayedVia(search)}`;
 }
 
 // "10 €", "€10": whole amounts without decimals, in the venue's currency.
