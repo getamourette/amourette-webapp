@@ -914,6 +914,11 @@ once.
   That refusal is intended, but email delivery and photo cleanup are idle on
   development until those URLs point at a development deployment; do it with
   the key rotation.
+  The same holds for `launch_worker_url`: it still names the pass 1 rehearsal
+  preview, removed since, so the development payments worker receives 404
+  every minute. Its `launch_worker_bypass` was deleted on 2026-11-30 with the
+  Vercel automation bypass (`docs/decisions/2026-11-30-no-standing-preview-webhook.md`);
+  a development deployment that needs the worker gets a fresh bypass then.
 - **Automated visitors create anonymous accounts.** Two anonymous users were
   created by headless browsers seconds after the deployment (Vercel's own
   post-deployment visit). Any crawler that loads a page which signs in
