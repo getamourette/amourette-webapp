@@ -1335,7 +1335,9 @@ passed for the correction. No full logic/browser suite or GitHub final-review
 workflow was rerun. Shared synthetic fixtures `test-launch-185-eur`,
 `test-launch-185-usd` and `test-launch-185-closed` were cancelled through the founder
 command after verification; their financial audit records remain, and the permanent
-QA rooms were untouched. The preview webhook and sandbox worker remain configured.
+QA rooms were untouched. The preview webhook and sandbox worker stayed configured
+until 2026-11-30, when both sandbox endpoints and the automation bypass were
+removed (`docs/decisions/2026-11-30-no-standing-preview-webhook.md`).
 
 Remaining validation: #184's full participant form/confirmation UI, physical-device
 Apple Pay/Google Pay, final scoped hosted review checks and the production-specific
