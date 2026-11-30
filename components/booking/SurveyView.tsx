@@ -5,7 +5,7 @@ import { bookingRequest } from "@/lib/booking-client";
 import { bookingLocale } from "@/lib/booking-storage";
 import { isRecord } from "@/lib/input-validation";
 import { parseSurveyFragment, parseSurveyPage, surveyAnswers, type SurveyAnswers, type SurveyQuestion } from "@/lib/launch-survey";
-import type { Locale } from "@/lib/strings";
+import { INSTAGRAM_URL, type Locale } from "@/lib/strings";
 import { supabase } from "@/lib/supabase";
 import { surveyStrings } from "@/lib/survey-strings";
 import { BookingShell } from "./BookingShell";
@@ -79,6 +79,10 @@ export function SurveyView() {
     {phase === "expired" && <p role="status" className={styles.lead}>{s.expired}</p>}
     {phase === "answered" && <p role="status" className={styles.lead}>{s.answered}</p>}
     {phase === "done" && <div role="status"><p className={styles.lead}>{s.saved}</p>{subscribed && <p className={styles.lead}>{s.subscribed}</p>}</div>}
+    {/* #617: where the next dates are announced. Only after the answers are sent:
+        the email that leads here stays a service message, without promotion. */}
+    {phase === "done" && <a className={`${styles.card} ${styles.follow}`} href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
+      <strong>{s.followTitle}</strong><span>{s.followBody}</span></a>}
     {phase === "open" && <form className={styles.form} onSubmit={submit} noValidate>
       <p className={styles.note}>{s.private} {s.optional}</p>
       {(Object.keys(surveyAnswers) as SurveyQuestion[]).map(question)}

@@ -19,6 +19,7 @@ export const surveyStrings = {
     answered: "You have already answered this survey. Thank you!", expired: "This survey is closed.",
     invalid: "This survey link is not valid. Open the link from your email again.", error: "Your answers could not be sent. Try again.",
     loading: "Loading…",
+    followTitle: "Follow @amouretteapp on Instagram", followBody: "We announce upcoming dates there.",
   },
   fr: {
     subject: "Merci pour votre présence à la soirée Amourette du {day}", lead: "Comment s’est passée votre soirée ? Quatre questions courtes, une minute. Vos réponses nous aident à améliorer les prochaines soirées.",
@@ -36,6 +37,7 @@ export const surveyStrings = {
     answered: "Vous avez déjà répondu à ce questionnaire. Merci !", expired: "Ce questionnaire est fermé.",
     invalid: "Ce lien de questionnaire n’est pas valide. Rouvrez le lien depuis votre email.", error: "Vos réponses n’ont pas pu être envoyées. Réessayez.",
     loading: "Chargement…",
+    followTitle: "Suis @amouretteapp sur Instagram", followBody: "On y annonce les prochaines dates.",
   },
   es: {
     subject: "Gracias por venir a la noche Amourette del {day}", lead: "¿Qué tal tu noche? Cuatro preguntas cortas, un minuto. Tus respuestas nos ayudan a mejorar las próximas noches.",
@@ -53,5 +55,6 @@ export const surveyStrings = {
     answered: "Ya has respondido a esta encuesta. ¡Gracias!", expired: "Esta encuesta está cerrada.",
     invalid: "Este enlace no es válido. Vuelve a abrir el enlace desde tu email.", error: "No se pudieron enviar tus respuestas. Inténtalo de nuevo.",
     loading: "Cargando…",
+    followTitle: "Sigue a @amouretteapp en Instagram", followBody: "Allí anunciamos las próximas fechas.",
   },
 } satisfies Record<Locale, Record<string, string>>;

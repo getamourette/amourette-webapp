@@ -22,6 +22,9 @@
 .safe p { font-size:15px; }
 .few p { font-weight:600; color:#e9b9bc; }
 .few > svg { color:#cc1436; }
+.follow { margin:28px 0 0; gap:4px; color:inherit; text-decoration:none; }
+.follow strong { font-weight:600; line-height:1.45; }
+.follow span { color:#c4b2b9; font-size:14px; line-height:1.45; }
 .cardNote { margin:0; padding-top:10px; border-top:1px solid #efe6e01a; color:#c4b2b9; font-size:13px; }
 .fieldError { margin:0; color:#ff9fb0; font-size:14px; font-weight:500; line-height:1.45; }
 .choices .fieldError { margin-top:6px; }
@@ -89,7 +92,7 @@
 .recovery summary { min-height:44px; cursor:pointer; padding:10px 0; }
 .footer { display:flex; gap:12px 24px; flex-wrap:wrap; margin-top:48px; border-top:1px solid #d9b77944; padding-top:20px; font-size:13px; }
 .footer a { display:inline-flex; align-items:center; min-height:44px; }
-.shell a:not(.button) { text-decoration:underline; text-underline-offset:4px; }
+.shell a:not(.button):not(.follow) { text-decoration:underline; text-underline-offset:4px; }
 .shell :is(a,button,input,summary):focus-visible { outline:2px solid #efe6e0; outline-offset:4px; }
 .terms { max-width:680px; margin:auto; padding:32px 20px; }
 .terms p { line-height:1.8; margin:24px 0; }

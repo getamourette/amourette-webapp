@@ -33,7 +33,7 @@ for (const locale of ['en', 'fr', 'es'] as const) {
   assert.equal(mail.subject, subjects[locale], `${locale} subject thanks the guest for that evening`);
   for (const fact of [url, 'Le Comptoir', s.action, s.private, s.once]) assert.ok(mail.html.includes(fact), `${locale} shows ${fact}`);
   // A service message: no promotion, no next-night pitch, no reservation link or QR.
-  for (const absent of [s.nextNight, '/reservations/', 'cid:reservation-qr', 'unsubscribe', 'désinscri', 'baja']) assert.ok(!mail.html.includes(absent), `${locale} has no ${absent}`);
+  for (const absent of [s.nextNight, s.followTitle, 'instagram.com', '/reservations/', 'cid:reservation-qr', 'unsubscribe', 'désinscri', 'baja']) assert.ok(!mail.html.includes(absent), `${locale} has no ${absent}`);
   assert.doesNotMatch(mail.html, /—/, `${locale} has no em dash`);
   if (out) writeFileSync(`${out}/survey-email-${locale}.html`, mail.html);
 }

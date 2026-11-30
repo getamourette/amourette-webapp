@@ -67,6 +67,10 @@ for (const locale of ["fr", "en"] as const) test(`${locale}: a guest answers, as
   await expect(page.getByRole("heading", { name: s.done })).toBeVisible();
   await expect(page.getByRole("main").getByRole("status")).toContainText(s.saved);
   await expect(page.getByRole("main").getByRole("status")).toContainText(s.subscribed);
+  // #617: the thank-you page, never the email, points to where the next dates are announced.
+  const follow = page.getByRole("link", { name: `${s.followTitle} ${s.followBody}` });
+  await expect(follow).toHaveAttribute("href", "https://www.instagram.com/amouretteapp/");
+  await expect(follow).toHaveAttribute("target", "_blank");
   expect(state.submits).toEqual([{ body: { link, token, answers: { matched: "no", talked: "yes", at_ease: "somewhat", heard: "instagram" }, next_night: true }, authorization: `Bearer ${accessToken}` }]);
   expect(state.signUps).toBe(1);
   await page.screenshot({ path: info.outputPath(`survey-done-${locale}.png`), fullPage: true });
@@ -79,6 +83,7 @@ test("without the next-night box, no identity is created and no session is sent"
   await page.getByRole("button", { name: s.submit }).click();
   await expect(page.getByRole("main").getByRole("status")).toContainText(s.saved);
   await expect(page.getByRole("main").getByRole("status")).not.toContainText(s.subscribed);
+  await expect(page.getByRole("link", { name: `${s.followTitle} ${s.followBody}` })).toBeVisible();
   expect(state.submits).toEqual([{ body: { link, token, answers: { matched: null, talked: null, at_ease: "yes", heard: null }, next_night: false }, authorization: undefined }]);
   expect(state.signUps).toBe(0);
 });
