@@ -197,6 +197,16 @@ assert.match(scheduleCheck({}, [overlapping]).errors.date, /overlaps/);
 assert.equal(scheduleCheck({}, [{ ...overlapping, venue_id: "another" }]).errors.date, undefined);
 assert.equal(scheduleCheck({}, [{ ...overlapping, waiting_opens_at: "2026-10-24T00:00:00.000Z" }]).errors.date, undefined, "adjacent nights are allowed");
 assert.equal(validateNightSchedule(draft, "Europe/Paris", venueId, [overlapping], routeNightId).errors.date, undefined, "editing excludes itself");
+// The database forbids overlap only between non-terminal nights (venue_nights_no_overlapping_nonterminal),
+// so a cancelled or ended night must not block a new one at the same time.
+assert.equal(scheduleCheck({}, [{ ...overlapping, terminal_at: "2026-10-20T10:00:00.000Z" }]).errors.date, undefined, "a terminal night does not block the slot");
+assert.match(scheduleCheck({}, [{ ...overlapping, terminal_at: null }]).errors.date, /overlaps/, "an active night still blocks the slot");
+assert.match(scheduleCheck({}, [{ ...overlapping, terminal_at: "2026-10-20T10:00:00.000Z" }, { ...overlapping, id: "active", terminal_at: null }]).errors.date, /overlaps/, "an active night still blocks beside a cancelled one");
+for (const file of ["app/admin/CreateNight.tsx", "app/admin/NightPage.tsx"]) {
+  const loader = readFileSync(file, "utf8").match(/from\("venue_nights"\)\.select\("id,venue_id,waiting_opens_at,closes_at[^"]*"\)/);
+  assert.ok(loader, `${file} loads overlap nights`);
+  assert.match(loader[0], /terminal_at/, `${file} loads terminal_at so cancelled nights are ignored`);
+}
 assert.deepEqual(scheduleCheck({}, [], "America/New_York").instants, ["2026-10-24T00:00:00.000Z", "2026-10-24T01:00:00.000Z", "2026-10-24T06:00:00.000Z"]);
 assert.equal(preselectedVenue(venueId, [venueId]), venueId);
 for (const value of [null, undefined, {}, [], 1, "", "bad", ` ${venueId}`, venueId.replace(/^0/, "f")]) assert.equal(preselectedVenue(value, [venueId]), "");

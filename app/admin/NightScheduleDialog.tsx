@@ -2,7 +2,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { isLaunchThreshold } from "@/lib/input-validation";
-import { validateNightSchedule } from "@/lib/admin-night-creation";
+import { validateNightSchedule, type OverlapNight } from "@/lib/admin-night-creation";
 import { isNightScheduleLocked, isTerminalNight } from "@/lib/admin-venue-workspace";
 import { isoToVenueLocalInput } from "@/lib/venue-time";
 import type { Venue, Night } from "./workspace-types";
@@ -29,7 +29,7 @@ function closeLabel(night: Night, zone: string) {
 }
 
 export function NightScheduleDialog({ venue, nights, overlapNights = nights, nightId = null, frozen = false, loadedAt, onClose, onSaved, onAction, onCancelNight }: {
-  venue: Pick<Venue, "id" | "name" | "timezone">; nights: Night[]; overlapNights?: Pick<Night, "id" | "venue_id" | "waiting_opens_at" | "closes_at">[]; nightId?: string | null; frozen?: boolean; loadedAt: number;
+  venue: Pick<Venue, "id" | "name" | "timezone">; nights: Night[]; overlapNights?: OverlapNight[]; nightId?: string | null; frozen?: boolean; loadedAt: number;
   onClose: () => void; onSaved: (notice: string) => void;
   onAction?: (action: "launch" | "close" | "reopen") => void; onCancelNight?: () => void;
 }) {

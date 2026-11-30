@@ -8,7 +8,9 @@ import { formatWorkspaceDate, isWorkspaceId } from "./admin-venue-workspace.ts";
 import { resolveVenueLocalDateTime } from "./venue-time.ts";
 
 export type ScheduleDraft = { date: string; entry: string; launch: string; close: string; threshold: number };
-export type OverlapNight = { id: string; venue_id: string; waiting_opens_at: string; closes_at: string };
+// terminal_at mirrors the database rule: only non-terminal nights may not overlap
+// (venue_nights_no_overlapping_nonterminal), so a cancelled or ended night frees its slot.
+export type OverlapNight = { id: string; venue_id: string; waiting_opens_at: string; closes_at: string; terminal_at?: string | null };
 export function closingLocal(date: string, launch: string, close: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !launch || !close) return "";
   if (close > launch) return `${date}T${close}`;
@@ -24,7 +26,7 @@ export function validateNightSchedule(draft: ScheduleDraft, zone: string, venueI
   const resolved = [draft.date && draft.entry ? `${draft.date}T${draft.entry}` : "", draft.date && draft.launch ? `${draft.date}T${draft.launch}` : "", closes].map(value => resolveVenueLocalDateTime(value, zone));
   const hasValidLaunchOrder = launchFollowsEntry(draft.date, draft.entry, draft.launch);
   const instants = hasValidLaunchOrder && resolved.every(item => item.ok) ? resolved.map(item => item.ok ? item.iso : "") : null;
-  const overlappingNight = instants ? nights.find(night => night.venue_id === venueId && night.id !== nightId && night.waiting_opens_at < instants[2] && instants[0] < night.closes_at) : undefined;
+  const overlappingNight = instants ? nights.find(night => night.venue_id === venueId && night.id !== nightId && !night.terminal_at && night.waiting_opens_at < instants[2] && instants[0] < night.closes_at) : undefined;
   if (!draft.date) errors.date = "Choose a night date.";
   const fields = ["entry", "launch", "close"] as const;
   resolved.forEach((item, index) => { if (!item.ok) errors[fields[index]] = item.message; });

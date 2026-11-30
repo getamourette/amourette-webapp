@@ -70,7 +70,7 @@ function CreationForm({ venues, initialVenue }: { venues: CreationVenue[]; initi
     let active = true;
     void (async () => {
       try {
-        const result = await supabase.from("venue_nights").select("id,venue_id,waiting_opens_at,closes_at").eq("venue_id", venueId);
+        const result = await supabase.from("venue_nights").select("id,venue_id,waiting_opens_at,closes_at,terminal_at").eq("venue_id", venueId);
         if (!active) return;
         if (result.error) throw result.error;
         setOverlap({ venueId, nights: (result.data ?? []).filter(night => night.venue_id === venueId), error: "" });
