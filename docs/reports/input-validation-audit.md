@@ -1174,13 +1174,29 @@ records; no screen submits them. The cards that replace them are a fixed link to
 `INSTAGRAM_URL` with no input. `scripts/test-email-ui.ts` fails if a room file
 reads or submits an email again.
 
+**Booking opt-in (#617).** The booking form adds one optional boolean, the
+unticked "next nights" box. It is not part of the reservation command: the browser
+sends it nowhere when unticked; when ticked it calls `/api/email/subscribe` with the
+booking email, the page locale and the source `reservation`, under that route's
+existing email, locale and source validation, and the database accepts only
+`reservation-next-nights-v1` for that source (RPC and table CHECK). The call is
+bounded to three seconds before Checkout opens; a refusal or timeout is logged and
+never blocks the reservation. `scripts/test-launch-survey.mjs` covers the pair
+refusals and role restrictions, `tests/reservations/booking.spec.ts` the unticked,
+subscribed and refused journeys.
+
+**Next-day survey consent v2 (#617).** The survey's opt-in sentence was reworded,
+so `submit_launch_survey` and `subscribe_to_marketing_email` record
+`next-day-survey-v2`; the table CHECK keeps `v1` for existing rows.
+
 ### Current email consent versions (#142 follow-up, 2026-09-30)
 
 The service-only `subscribe_to_marketing_email` RPC requires an exact, non-null
 string version for the given source, without trimming or coercion: `landing`
 uses `landing-night-announcements-v2`, `subscription_management` uses
 `email-preferences-v2`, and `room_popup`, `waiting_room`, and `empty_room` use
-`global-live-night-email-v1`. Obsolete, unknown, missing, and mismatched versions
+`global-live-night-email-v1`, `next_day_survey` uses `next-day-survey-v2` and
+`reservation` uses `reservation-next-nights-v1` (#617). Obsolete, unknown, missing, and mismatched versions
 are refused before idempotency checks, subscription writes, or outbox effects.
 The existing source/locale allowlists and email bounds remain enforced.
 
@@ -1847,9 +1863,11 @@ tables with RLS and no participant policies. No Auth settings were changed.
 ### Venue feedback (#198, 2026-09-18)
 
 `submit_venue_feedback` accepts a required presence UUID and required text body.
-The presence UUID is resolved against the signed-in profile, an active presence
-(`left_at IS NULL`), and an unterminated waiting or live venue night before any
-insert. Null, malformed, foreign, departed or expired presence IDs are refused.
+The presence UUID is resolved against the signed-in profile and an unterminated
+waiting or live venue night before its closing time, before any insert. Since #617
+the presence may have ended (the form is offered on the screen after leaving), but
+a guest with an active removal for that night is refused. Null, malformed, foreign,
+ejected or expired presence IDs are refused.
 The body is valid PostgreSQL text of at most 16 KiB raw UTF-8, with no NUL or
 unpaired surrogate; boundary whitespace uses `private.trim_input`, with no
 internal folding or Unicode normalization. The trimmed body must contain 1–500

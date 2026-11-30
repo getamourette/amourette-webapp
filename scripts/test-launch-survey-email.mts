@@ -24,7 +24,7 @@ const context = {
 };
 const subjects = {
   en: 'Thank you for coming to Amourette on Thursday, December 10',
-  fr: 'Merci pour votre présence à la soirée Amourette du jeudi 10 décembre',
+  fr: 'Merci pour la soirée du jeudi 10 décembre',
   es: 'Gracias por venir a la noche Amourette del jueves, 10 de diciembre',
 } as const;
 for (const locale of ['en', 'fr', 'es'] as const) {

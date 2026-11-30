@@ -14,6 +14,8 @@ import { bookingRequest, checkoutDestination, BookingError, isUnallocatedBooking
 import { BookingShell } from "./BookingShell";
 import { RecoveryForm } from "./RecoveryForm";
 import styles from "./booking.module.css";
+import { ensureAnonSession } from "@/lib/auth";
+import { subscribeEmail } from "@/lib/email-subscriptions";
 
 const INSTAGRAM_URL = "https://www.instagram.com/amouretteapp/";
 type Field = "name" | "gender" | "email" | "consent";
@@ -21,6 +23,12 @@ const missingKey = { name: "missingName", gender: "missingGender", email: "missi
 const icon = { clock: <><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.4 1.6" /></>, pin: <><path d="M8 14.5s4.8-4.4 4.8-8a4.8 4.8 0 0 0-9.6 0c0 3.6 4.8 8 4.8 8z" /><circle cx="8" cy="6.5" r="1.7" /></>,
   glass: <path d="M3.5 2h9L8 8.5zM8 8.5V14M5 14h6" />, shield: <><path d="M8 1.8 13 3.6v4c0 3.2-2.2 5.6-5 6.6-2.8-1-5-3.4-5-6.6v-4z" /><path d="m5.8 8 1.6 1.6 3-3.2" /></>, dot: <circle cx="8" cy="8" r="3" fill="currentColor" stroke="none" /> };
 const noSubscription = () => () => {};
+// #617: the next-nights list belongs to a Supabase identity, like every other
+// subscription: this browser's own, created only when the box is ticked.
+async function subscribeNextNights(email: string, locale: Locale) {
+  try { await ensureAnonSession(); await subscribeEmail(email, locale, "reservation"); }
+  catch (error) { console.warn("Could not save the next-nights consent", error); }
+}
 const Icon = ({ name }: { name: keyof typeof icon }) => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">{icon[name]}</svg>;
 
 export function EventBooking({ night, initial, channel }: { night: string; initial: BookingEvent | null; channel: BookingChannel | null }) {
@@ -30,6 +38,8 @@ export function EventBooking({ night, initial, channel }: { night: string; initi
   // The server already read the evening: the first paint is the evening, and that read is not repeated on mount.
   const [event, setEvent] = useState<BookingEvent | null>(initial); const preloaded = useRef(initial !== null); const [loadError, setLoadError] = useState(false);
   const [name, setName] = useState(""); const [gender, setGender] = useState<Gender | "">(""); const [email, setEmail] = useState(""); const [accepted, setAccepted] = useState(false); const [lateAck, setLateAck] = useState(false);
+  // #617: the only place a guest is asked about the next nights. Unticked; never blocks the booking.
+  const [nextNights, setNextNights] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [joined, setJoined] = useState(false);
   const [saved, setSaved] = useState<StoredBooking | null>(null); const [version, setVersion] = useState(0);
   // #405: a refusal is shown next to the action that caused it and brought into view.
@@ -88,8 +98,11 @@ export function EventBooking({ night, initial, channel }: { night: string; initi
         try { storeBooking(stored); } catch { fail(s.storage); return; }
         setSaved(stored);
       }
+      const optIn = nextNights ? subscribeNextNights(email, locale) : null;
       const response = await bookingRequest("checkout", { action: "create", booking: stored.booking }, stored.access);
       const destination = checkoutDestination(response);
+      // The consent is sent before leaving for payment, but a slow or failed one never holds the guest back.
+      if (optIn) await Promise.race([optIn, new Promise(resolve => setTimeout(resolve, 3000))]);
       leaving = true;
       if (destination) window.location.assign(destination); else router.push(`/reservations/${stored.id}`);
     } catch (e) {
@@ -138,6 +151,7 @@ export function EventBooking({ night, initial, channel }: { night: string; initi
               <div>{GENDERS.map(value => <label className={styles.choice} key={value}><input type="radio" name="booking-gender" value={value} checked={gender === value} onChange={() => { setGender(value); fixed("gender"); }} /><span>{t[locale].genders[value]}</span></label>)}</div>
               <p id="booking-gender-help" className={styles.note}>{s.genderHelp}</p>{fieldError("gender", s.needGender)}</fieldset>
             <div className={styles.field}><label htmlFor="booking-email">{s.email}</label><input id="booking-email" type="email" required autoComplete="email" aria-describedby={`booking-email-help${missing.includes("email") ? " booking-email-error" : ""}`} aria-invalid={missing.includes("email") || undefined} value={email} onChange={e => { setEmail(e.target.value); fixed("email"); }} /><p id="booking-email-help" className={styles.hint}>{s.emailHelp}</p>{fieldError("email", s.errEmail)}</div>
+            <label className={styles.check}><input type="checkbox" checked={nextNights} onChange={e => setNextNights(e.target.checked)} /><span>{s.nextNights}</span></label>
             <ul className={styles.pledge}><li><strong>{s.depositLead.replace("{amount}", amount)}</strong><span>{s.depositText}</span></li>{/* A checked "Free cancellation" row reads as a benefit: after the deadline only the notice below speaks (#439). */}{!late && <li><strong>{s.cancelLead} {freeCancellationText(locale, false, bookingTime(event.cancellation_deadline, event.timezone, locale, device))}</strong><span>{s.retention}</span></li>}</ul>
             <label className={`${styles.check} ${missing.includes("consent") && !accepted ? styles.flagged : ""}`}><input type="checkbox" checked={accepted} aria-invalid={(missing.includes("consent") && !accepted) || undefined} onChange={e => { setAccepted(e.target.checked); if (e.target.checked && (!late || lateAck)) fixed("consent"); }} /><span>{s.accept} <a href={`/reservation-terms?lang=${locale}&version=${event.policy_version}`} target="_blank" rel="noopener noreferrer">{s.conditions}</a></span></label>
             {late && <div className={styles.notice}><p>{s.late}</p><label className={`${styles.check} ${missing.includes("consent") && !lateAck ? styles.flagged : ""}`}><input type="checkbox" checked={lateAck} aria-invalid={(missing.includes("consent") && !lateAck) || undefined} onChange={e => { setLateAck(e.target.checked); if (e.target.checked && accepted) fixed("consent"); }} /><span>{s.lateAccept}</span></label></div>}

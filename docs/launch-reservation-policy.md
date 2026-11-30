@@ -255,8 +255,12 @@ Built and switched off. Decision, and the open legal question that keeps it off:
   night; every question optional. Answers only increase per-night counters: no
   answer row, no time, no reservation, email or account; founders see the totals.
 - A separate, unticked box subscribes the reservation's email to the existing
-  next-nights list (source `next_day_survey`, consent `next-day-survey-v1`), with
-  its welcome email and unsubscribe path.
+  next-nights list (source `next_day_survey`, consent `next-day-survey-v2` since
+  #617, `v1` before), with its welcome email and unsubscribe path.
+- The booking form carries the same kind of unticked, optional box under the email
+  field (#617, source `reservation`, consent `reservation-next-nights-v1`). Ticking
+  it subscribes that email to the next-nights list; a failed subscription never
+  blocks or delays the reservation by more than three seconds.
 
 ### Implementation evidence — October 17
 

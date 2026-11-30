@@ -175,7 +175,7 @@ await check('one answer per link, kept only as per-night counters; the next-nigh
   assert.deepEqual((await db.query("select column_name,data_type from information_schema.columns where table_schema='private' and table_name='launch_survey_links' and data_type like 'timestamp%' order by 1")).rows,
     [{ column_name: 'expires_at', data_type: 'timestamp with time zone' }], 'the link records no answer time');
   const sub = (await db.query('select email,locale,source,consent_version,status from public.email_subscriptions where user_id=$1', [guestUser])).rows[0];
-  assert.deepEqual(sub, { email: guest.email, locale: 'fr', source: 'next_day_survey', consent_version: 'next-day-survey-v1', status: 'subscribed' });
+  assert.deepEqual(sub, { email: guest.email, locale: 'fr', source: 'next_day_survey', consent_version: 'next-day-survey-v2', status: 'subscribed' });
   // The existing unsubscribe path works on it.
   assert.equal(await asRole(db, 'authenticated', 'select unsubscribe_my_email_subscription() r', [], guestUser).then(r => r[0].r), 'unsubscribed');
 });
@@ -207,5 +207,20 @@ await check('API roles: founders only for the setting and totals; the guest func
     await assert.rejects(asRole(db, role, sql, [], role === 'anon' ? null : stranger), /permission denied/, `${role}: ${sql}`);
   for (const table of ['launch_survey_settings', 'launch_survey_links', 'launch_survey_totals'])
     await assert.rejects(service(`select * from private.${table}`), /permission denied/, `service_role cannot read ${table}`);
+});
+await check('#617: the booking form subscribes with its own source and version; mismatches change nothing', async () => {
+  const owner = randomUUID(); await db.query('insert into auth.users(id) values($1)', [owner]);
+  const before = await scalar('select count(*)::int from public.email_subscriptions');
+  for (const [source, version] of [['reservation', 'next-day-survey-v2'], ['reservation', 'global-live-night-email-v1'], ['reservation', null], ['next_day_survey', 'reservation-next-nights-v1']])
+    await assert.rejects(service('select subscribe_to_marketing_email($1,$2,$3,$4,$5)', [owner, 'booking@example.com', 'fr', source, version]), /Invalid subscription input/, `${source}/${version}`);
+  assert.equal(await scalar('select count(*)::int from public.email_subscriptions'), before, 'a refused version records nothing');
+  const result = (await service('select subscribe_to_marketing_email($1,$2,$3,$4,$5) result', [owner, 'booking@example.com', 'fr', 'reservation', 'reservation-next-nights-v1']))[0].result;
+  assert.equal(result.already_subscribed, false); assert.ok(result.delivery_id, 'the existing welcome email is queued');
+  assert.deepEqual((await db.query('select source,consent_version,status from public.email_subscriptions where user_id=$1', [owner])).rows,
+    [{ source: 'reservation', consent_version: 'reservation-next-nights-v1', status: 'subscribed' }]);
+  // Records made under the first survey sentence stay valid in storage.
+  await db.query("update public.email_subscriptions set source='next_day_survey',consent_version='next-day-survey-v1' where user_id=$1", [owner]);
+  for (const role of ['anon', 'authenticated'])
+    await assert.rejects(asRole(db, role, 'select subscribe_to_marketing_email($1,$2,$3,$4,$5)', [owner, 'booking@example.com', 'fr', 'reservation', 'reservation-next-nights-v1'], role === 'anon' ? null : owner), /permission denied/);
 });
 console.log('PASS next-day survey: off by default, arrived guests only, one email and one answer, anonymous answers, opt-in to the existing list');

@@ -7,6 +7,8 @@ export const EMAIL_SUBSCRIPTION_SOURCES = [
   "waiting_room",
   "empty_room",
   "subscription_management",
+  // #617: the unticked next-nights box on the booking form.
+  "reservation",
 ] as const;
 
 export type EmailSubscriptionSource =
@@ -28,6 +30,7 @@ export const EMAIL_CONSENT_VERSIONS: Record<EmailSubscriptionSource, string> = {
   waiting_room: "global-live-night-email-v1",
   empty_room: "global-live-night-email-v1",
   subscription_management: "email-preferences-v2",
+  reservation: "reservation-next-nights-v1",
 };
 
 export { normalizeEmail, isValidEmail } from "@/lib/input-validation";
