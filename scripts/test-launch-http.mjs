@@ -61,6 +61,23 @@ try{
    const next=await (await fetch(`${base}/api/launch/next`)).json();assert.equal(next.event.night_id,open);assert.equal('venue_id' in next.event,false);
    await db.query("update venue_nights set terminal_at=clock_timestamp(),terminal_reason='cancelled' where id=$1",[open]);
    assert.deepEqual(await (await fetch(`${base}/api/launch/next`)).json(),{event:null}); }
+ // #620: /reserver follows the night the landing shows, at every request, and relays a valid `via` only.
+ { const reserve=async query=>{const r=await fetch(`${base}/reserver${query}`,{redirect:'manual'});
+     assert.equal(r.status,307,'temporary, so a recreated night is followed');assert.equal(r.headers.get('cache-control'),'private, no-store');
+     return r.headers.get('location');};
+   assert.equal(await reserve('?via=instagram'),'/?via=instagram','no bookable night: the landing page, channel kept');
+   assert.equal(await reserve('?via=Instagram'),'/','an invalid channel is dropped, not copied');
+   const {night:first}=await fixture(db,{start:'5 days',end:'5 days 4 hours'});
+   assert.equal(await reserve('?via=instagram'),`/events/${first}?via=instagram`);
+   for(const query of ['','?via=bogus','?via=instagram&via=street','?via=%3Cscript%3E'])assert.equal(await reserve(query),`/events/${first}`,query);
+   assert.equal(await reserve('?utm_source=ig&via=venue_story'),`/events/${first}?via=venue_story`,'other parameters are dropped');
+   await admin(db,'select admin_set_launch_landing_visibility($1,false)',[first]);
+   assert.equal(await reserve('?via=street'),'/?via=street','a night hidden from the landing page is not linked either');
+   await admin(db,'select admin_set_launch_landing_visibility($1,true)',[first]);
+   await db.query("update venue_nights set terminal_at=clock_timestamp(),terminal_reason='cancelled' where id=$1",[first]);
+   const {night:recreated}=await fixture(db,{start:'5 days',end:'5 days 4 hours'});
+   assert.equal(await reserve('?via=instagram'),`/events/${recreated}?via=instagram`,'the same link follows the recreated night at once');
+   await db.query("update venue_nights set terminal_at=clock_timestamp(),terminal_reason='cancelled' where id=$1",[recreated]); }
  // The reservation page arrives with its evening: the server HTML already names the venue,
  // never the generic loading screen that flashed before it (the landing button's first screen).
  { const {night:open}=await fixture(db);
