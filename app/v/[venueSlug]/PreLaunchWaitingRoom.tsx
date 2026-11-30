@@ -11,8 +11,8 @@ import { BrandLogo } from "@/app/BrandLogo";
 // show.
 
 import { LanguageSelector } from "@/app/LanguageSelector";
-import { BioCard, EmailOptInCard } from "./RoomCards";
-import { t, type Locale } from "@/lib/strings";
+import { BioCard, InstagramCard } from "./RoomCards";
+import { t } from "@/lib/strings";
 
 type RoomStrings = (typeof t)["en"]["room"];
 
@@ -23,14 +23,6 @@ export function PreLaunchWaitingRoom({
   guaranteedLaunchTime,
   hasBio,
   polishPath,
-  locale,
-  emailActionVisible,
-  emailSubscribed,
-  initialEmail,
-  onEmailOffered,
-  onEmailDismissed,
-  onEmailSubscribed,
-  getSessionSignal,
   errorMessage,
   onLeave,
   s,
@@ -41,14 +33,6 @@ export function PreLaunchWaitingRoom({
   guaranteedLaunchTime: string;
   hasBio: boolean;
   polishPath: string;
-  locale: Locale;
-  emailActionVisible: boolean;
-  emailSubscribed: boolean;
-  initialEmail: string;
-  onEmailOffered: () => void;
-  onEmailDismissed: () => void;
-  onEmailSubscribed: (email: string) => void;
-  getSessionSignal: () => AbortSignal;
   errorMessage: string;
   onLeave: () => void;
   s: RoomStrings;
@@ -111,29 +95,11 @@ export function PreLaunchWaitingRoom({
           </div>
 
           {/* The same two cards as the empty live room, in the same order: the
-              bio lever (adapting to an empty bio, #147) then the next-nights
-              email. */}
+              bio lever (adapting to an empty bio, #147) then where the next
+              dates are announced (#617). */}
           <div className="mt-8 grid gap-3">
             <BioCard hasBio={hasBio} polishPath={polishPath} s={s} />
-            {/* A subscribed participant still gets the quiet confirmation.
-                `emailActionVisible` only governs whether an unsubscribed
-                participant may be offered the form; it must not erase an
-                existing consent state. */}
-            {(emailActionVisible || emailSubscribed) && (
-              <EmailOptInCard
-                title={s.emailCard.title}
-                body={s.emailCard.body}
-                initialEmail={initialEmail}
-                locale={locale}
-                source="waiting_room"
-                subscribed={emailSubscribed}
-                onOffered={onEmailOffered}
-                onDismissed={onEmailDismissed}
-                onSubscribed={onEmailSubscribed}
-                getSessionSignal={getSessionSignal}
-                s={s}
-              />
-            )}
+            <InstagramCard s={s} />
             <button
               type="button"
               onClick={onLeave}

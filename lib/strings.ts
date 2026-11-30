@@ -200,15 +200,6 @@ type Dict = {
       deadline: (time: string) => string;
       earlier: string;
       count: (count: number) => string;
-      emailPlaceholder: string;
-      emailConsent: string;
-      emailConsentRequired: string;
-      emailSubmit: string;
-      emailSaving: string;
-      emailNotNow: string;
-      emailConfirmed: string;
-      emailInvalid: string;
-      emailError: string;
     };
     justArrived: string;
     newArrivalCue: string;
@@ -218,16 +209,10 @@ type Dict = {
     firstTimeHintTitle: string;
     firstTimeHintBody: string;
     firstTimeHintDismiss: string;
-    emailPromptTitle: string;
-    emailPromptBody: string;
-    emailPromptPlaceholder: string;
-    emailPromptConsent: string;
-    emailPromptSubmit: string;
-    emailPromptSaving: string;
-    emailPromptNotNow: string;
-    emailPromptClose: string;
-    emailPromptSuccess: string;
-    emailPromptError: string;
+    // #617: where the next dates are announced (waiting room, empty room, after
+    // leaving). The visible text is the link name: no separate aria-label.
+    instagramTitle: string;
+    instagramBody: string;
     // Empty live-room state: the room is live but no compatible profile yet. The
     // count itself is rendered as a big numeral; this is the label under it.
     roomCount: (count: number) => string;
@@ -260,9 +245,6 @@ type Dict = {
       // Transient notice when the feed drains under the participant. True
       // whether they left, blocked, or matched — and it never says which.
       feedDrained: string;
-      // Someone arrived while an answer was being typed here, so the feed was
-      // held back. The way out of the held screen, hence a full card.
-      heldArrival: string;
     };
     // The bio is the only real "improve your odds" lever (no second photo).
     // Shared by the empty live room and the pre-launch waiting room (#147) so
@@ -273,15 +255,6 @@ type Dict = {
       emptyBadge: string;
       fullTitle: string;
       fullBody: string;
-    };
-    // The next-nights email opt-in, worded once for both screens that offer it
-    // (the empty live room and the pre-launch waiting room). They share the card
-    // component, so they share its words: two titles for one ask is the drift
-    // RoomCards.tsx exists to prevent. The consent sentence is separate and
-    // lives in preLaunch, since it is the audited text.
-    emailCard: {
-      title: string;
-      body: string;
     };
     like: string;
     liked: string;
@@ -562,15 +535,6 @@ export const t: Record<Locale, Dict> = {
         deadline: (time) => `Starting by ${time} at the latest`,
         earlier: "It may start earlier if enough people have joined.",
         count: (count) => `${count} ${count === 1 ? "person" : "people"} waiting`,
-        emailPlaceholder: "you@email.com",
-        emailConsent: "I agree to receive email announcements about upcoming Amourette nights. I can unsubscribe at any time.",
-        emailConsentRequired: "Please confirm that you agree to receive these emails.",
-        emailSubmit: "Keep me posted",
-        emailSaving: "Saving…",
-        emailNotNow: "Not now",
-        emailConfirmed: "We’ll let you know about upcoming nights.",
-        emailInvalid: "That email doesn't look right.",
-        emailError: "Couldn't save your email. Try again.",
       },
       justArrived: "Just joined",
       newArrivalCue: "A new profile to discover ↓",
@@ -581,18 +545,8 @@ export const t: Record<Locale, Dict> = {
       firstTimeHintBody:
         "Tap the heart to like someone. If the feeling’s mutual, you match and a conversation opens. Otherwise, your like stays private.",
       firstTimeHintDismiss: "Got it",
-      emailPromptTitle: "Want to hear about upcoming nights?",
-      emailPromptBody:
-        "Leave your email to hear when the next nights are happening.",
-      emailPromptPlaceholder: "you@example.com",
-      emailPromptConsent:
-        "I agree to receive announcements about upcoming Amourette nights by email. I can unsubscribe at any time.",
-      emailPromptSubmit: "Keep me posted",
-      emailPromptSaving: "Saving…",
-      emailPromptNotNow: "Not now",
-      emailPromptClose: "Close email signup",
-      emailPromptSuccess: "We’ll let you know about upcoming nights.",
-      emailPromptError: "Couldn't save your email. Try again.",
+      instagramTitle: "Follow @amouretteapp on Instagram",
+      instagramBody: "We announce upcoming dates there.",
       roomCount: (count) =>
         count === 1
           ? "person in the room right now (that's you)"
@@ -612,7 +566,6 @@ export const t: Record<Locale, Dict> = {
           "New profiles may appear as the night goes on.",
         kicker: "Meanwhile",
         feedDrained: "No more profiles to show right now.",
-        heldArrival: "New profile",
       },
       bio: {
         emptyTitle: "A few words to break the ice",
@@ -621,10 +574,6 @@ export const t: Record<Locale, Dict> = {
         emptyBadge: "Optional",
         fullTitle: "Want to add a detail?",
         fullBody: "Edit your bio to share a little more about yourself.",
-      },
-      emailCard: {
-        title: "Want to hear about upcoming nights?",
-        body: "Leave your email to hear when the next nights are happening.",
       },
       like: "Like",
       liked: "Like",
@@ -909,15 +858,6 @@ export const t: Record<Locale, Dict> = {
         deadline: (time) => `Début au plus tard à ${time}`,
         earlier: "Elle peut commencer plus tôt si assez de personnes ont rejoint la soirée.",
         count: (count) => `${count} personne${count > 1 ? "s" : ""} en attente`,
-        emailPlaceholder: "toi@exemple.com",
-        emailConsent: "J’accepte de recevoir par email les annonces des prochaines soirées Amourette. Je pourrai me désinscrire à tout moment.",
-        emailConsentRequired: "Confirme que tu acceptes de recevoir ces emails.",
-        emailSubmit: "Me prévenir",
-        emailSaving: "Enregistrement…",
-        emailNotNow: "Pas maintenant",
-        emailConfirmed: "On te prévient des prochaines soirées.",
-        emailInvalid: "Cette adresse email ne semble pas valide.",
-        emailError: "Impossible d’enregistrer ton email. Réessaie.",
       },
       justArrived: "Vient de rejoindre la soirée",
       newArrivalCue: "Un nouveau profil à découvrir ↓",
@@ -928,18 +868,8 @@ export const t: Record<Locale, Dict> = {
       firstTimeHintBody:
         "Appuie sur le cœur pour dire « J’aime ». Si c’est réciproque, vous avez un match et une conversation s’ouvre. Sinon, ton J’aime reste secret.",
       firstTimeHintDismiss: "Compris",
-      emailPromptTitle: "On te prévient des prochaines soirées ?",
-      emailPromptBody:
-        "Laisse ton email pour recevoir les prochaines dates.",
-      emailPromptPlaceholder: "toi@exemple.com",
-      emailPromptConsent:
-        "J'accepte de recevoir par email les annonces des prochaines soirées Amourette. Je pourrai me désinscrire à tout moment.",
-      emailPromptSubmit: "Me prévenir",
-      emailPromptSaving: "Enregistrement…",
-      emailPromptNotNow: "Pas maintenant",
-      emailPromptClose: "Fermer l'inscription par email",
-      emailPromptSuccess: "On te prévient des prochaines soirées.",
-      emailPromptError: "Impossible d'enregistrer ton email. Réessaie.",
+      instagramTitle: "Suis @amouretteapp sur Instagram",
+      instagramBody: "On y annonce les prochaines dates.",
       roomCount: (count) =>
         count > 1
           ? "personnes dans la salle en ce moment, en te comptant"
@@ -959,7 +889,6 @@ export const t: Record<Locale, Dict> = {
           "De nouveaux profils peuvent apparaître au fil de la soirée.",
         kicker: "En attendant",
         feedDrained: "Il n’y a plus de profil à afficher pour le moment.",
-        heldArrival: "Nouveau profil",
       },
       bio: {
         emptyTitle: "Deux mots pour faire connaissance",
@@ -968,10 +897,6 @@ export const t: Record<Locale, Dict> = {
         emptyBadge: "Facultatif",
         fullTitle: "Envie d’ajouter un détail ?",
         fullBody: "Modifie ta bio pour en dire un peu plus sur toi.",
-      },
-      emailCard: {
-        title: "On te prévient des prochaines soirées ?",
-        body: "Laisse ton email pour recevoir les prochaines dates.",
       },
       like: "J’aime",
       liked: "J’aime",
@@ -1253,15 +1178,6 @@ export const t: Record<Locale, Dict> = {
         deadline: (time) => `Empezamos como muy tarde a las ${time}`,
         earlier: "Puede empezar antes si se han unido suficientes personas.",
         count: (count) => `${count} ${count === 1 ? "persona esperando" : "personas esperando"}`,
-        emailPlaceholder: "tu@ejemplo.com",
-        emailConsent: "Acepto recibir por email anuncios sobre las próximas noches de Amourette. Puedo darme de baja en cualquier momento.",
-        emailConsentRequired: "Confirma que aceptas recibir estos emails.",
-        emailSubmit: "Avísame",
-        emailSaving: "Guardando…",
-        emailNotNow: "Ahora no",
-        emailConfirmed: "Te avisaremos de las próximas noches.",
-        emailInvalid: "Ese email no parece válido.",
-        emailError: "No se pudo guardar tu email. Inténtalo de nuevo.",
       },
       justArrived: "Acaba de unirse",
       newArrivalCue: "Un nuevo perfil por descubrir ↓",
@@ -1272,18 +1188,8 @@ export const t: Record<Locale, Dict> = {
       firstTimeHintBody:
         "Pulsa el corazón para decir «Me gusta». Si el interés es mutuo, tenéis un match y se abre una conversación. Si no, tu «Me gusta» sigue siendo secreto.",
       firstTimeHintDismiss: "Entendido",
-      emailPromptTitle: "¿Te avisamos de las próximas noches?",
-      emailPromptBody:
-        "Deja tu email para recibir las próximas fechas.",
-      emailPromptPlaceholder: "tu@ejemplo.com",
-      emailPromptConsent:
-        "Acepto recibir por email anuncios sobre las próximas noches de Amourette. Puedo darme de baja en cualquier momento.",
-      emailPromptSubmit: "Avísame",
-      emailPromptSaving: "Guardando…",
-      emailPromptNotNow: "Ahora no",
-      emailPromptClose: "Cerrar el registro por email",
-      emailPromptSuccess: "Te avisaremos de las próximas noches.",
-      emailPromptError: "No se pudo guardar tu email. Inténtalo de nuevo.",
+      instagramTitle: "Sigue a @amouretteapp en Instagram",
+      instagramBody: "Allí anunciamos las próximas fechas.",
       roomCount: (count) =>
         count === 1
           ? "persona en la sala ahora mismo (eres tú)"
@@ -1303,7 +1209,6 @@ export const t: Record<Locale, Dict> = {
           "Pueden aparecer nuevos perfiles a lo largo de la noche.",
         kicker: "Mientras tanto",
         feedDrained: "Por ahora, no quedan perfiles para mostrar.",
-        heldArrival: "Nuevo perfil",
       },
       bio: {
         emptyTitle: "Unas palabras para conocerte",
@@ -1312,10 +1217,6 @@ export const t: Record<Locale, Dict> = {
         emptyBadge: "Opcional",
         fullTitle: "¿Quieres añadir un detalle?",
         fullBody: "Edita tu bio para contar un poco más de ti.",
-      },
-      emailCard: {
-        title: "¿Te avisamos de las próximas noches?",
-        body: "Deja tu email para recibir las próximas fechas.",
       },
       like: "Me gusta",
       liked: "Me gusta",

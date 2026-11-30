@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { test, expect, type TestIdentity } from "../helpers/fixtures";
+import { test, expect } from "../helpers/fixtures";
 import { captureFolder } from "../helpers/text-overflow";
 import { t } from "../../lib/strings";
 
@@ -27,11 +27,9 @@ test("the match row never covers the empty-room title, with one match or several
   const bob = await data.identity("Bob", "man");
   const carlos = await data.identity("Carlos", "man");
   const dario = await data.identity("Dario", "man");
-  const eve = await data.identity("Eve", "man");
   await data.checkIn(venue, [alice, bob, carlos, dario]);
   // Every other guest is already a match: nobody is left to show.
-  const matchIds = new Map<string, string>();
-  matchIds.set(bob.id, await data.match(venue, alice, bob));
+  await data.match(venue, alice, bob);
 
   const context = await contextFor(alice);
   await context.addInitScript(() => localStorage.setItem("amourette-room-hint-dismissed", "1"));
@@ -77,65 +75,15 @@ test("the match row never covers the empty-room title, with one match or several
     await sweep("one-match", false);
   });
 
-  // Someone arrives while an answer is typed: the pill sits in the chrome,
-  // beside the live count and under the menu, so it covers neither the
-  // matches nor the text, and the draft is not moved.
-  const heldArrival = async (shot: string, newcomer: TestIdentity) => {
-    const s = t.en.room;
-    await visit("en");
-    await page.setViewportSize({ width: 320, height: 740 });
-    await page.getByRole("button", { name: new RegExp(s.emailCard.title) }).click();
-    await page.getByRole("textbox").fill("alice@example.test");
-    const { error } = await data.service.from("presence").insert({
-      profile_id: newcomer.id, venue_id: venue.id, venue_night_id: venue.nightId, is_visible: true,
-    });
-    expect(error).toBeNull();
-    const arrival = page.getByRole("button", { name: s.empty.heldArrival });
-    await expect(arrival).toBeVisible({ timeout: 30_000 });
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 740 });
-      await page.screenshot({ path: `${captureFolder}/empty-room-${shot}-en-${width}.png`, scale: "css", animations: "disabled" });
-      const pill = (await arrival.boundingBox())!;
-      const count = (await page.getByTestId("room-live-count").boundingBox())!;
-      const menu = (await page.getByRole("button", { name: s.roomActions }).boundingBox())!;
-      const label = `${shot} en ${width}px`;
-      expect.soft(pill.y, `${label}: under the menu`).toBeGreaterThanOrEqual(menu.y + menu.height);
-      expect.soft(pill.x, `${label}: beside the live count`).toBeGreaterThanOrEqual(count.x + count.width);
-      expect.soft(pill.x + pill.width, `${label}: inside the screen`).toBeLessThanOrEqual(width);
-      const matches = page.getByTestId("match-stack");
-      if (await matches.count()) {
-        const row = (await matches.boundingBox())!;
-        expect.soft(pill.y + pill.height, `${label}: above the match row`).toBeLessThanOrEqual(row.y);
-      } else {
-        const title = (await page.getByTestId("empty-live-room").getByRole("heading").boundingBox())!;
-        expect.soft(pill.y + pill.height, `${label}: above the title at rest`).toBeLessThanOrEqual(title.y + (await page.getByTestId("empty-live-room").locator(".overflow-y-auto").evaluate(e => e.scrollTop)));
-      }
-    }
-    await expect(page.getByRole("textbox")).toHaveValue("alice@example.test");
-  };
-
-  await test.step("an arrival held back while an answer is typed, one match", async () => {
-    await heldArrival("held-arrival", carlos);
-  });
-
   await test.step("several matches, collapsed and expanded", async () => {
     await page.goto("about:blank");
     const { error } = await data.service.from("presence").insert([dario].map(({ id }) => ({
       profile_id: id, venue_id: venue.id, venue_night_id: venue.nightId, is_visible: true,
     })));
     expect(error).toBeNull();
-    matchIds.set(carlos.id, await data.match(venue, alice, carlos));
-    matchIds.set(dario.id, await data.match(venue, alice, dario));
+    await data.match(venue, alice, carlos);
+    await data.match(venue, alice, dario);
     await sweep("three-matches", false);
     await sweep("three-matches-open", true);
-  });
-
-  await test.step("an arrival held back while an answer is typed, several matches with unread messages", async () => {
-    await page.goto("about:blank");
-    const { error } = await data.service.from("messages").insert(
-      [bob, carlos].map(sender => ({ match_id: matchIds.get(sender.id)!, sender_id: sender.id, body: "Hi there" })),
-    );
-    expect(error).toBeNull();
-    await heldArrival("held-arrival-three-matches", eve);
   });
 });

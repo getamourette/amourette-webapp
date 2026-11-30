@@ -44,14 +44,11 @@ import { LanguageSelector } from "@/app/LanguageSelector";
 import { EmptyLiveRoom } from "./EmptyLiveRoom";
 import { emptyRoomVariant, feedTransition } from "@/lib/empty-room";
 import { PreLaunchWaitingRoom } from "./PreLaunchWaitingRoom";
+import { InstagramCard } from "./RoomCards";
 import { Modal } from "@/components/ui/modal";
 import { ReportSomeone } from "@/components/ReportSomeone";
 import { readSeenTonight, rememberSeenTonight, reportOutcome, type SeenPerson } from "@/lib/report";
 import type { Database } from "@/lib/database.types";
-import {
-  getEmailSubscription,
-  subscribeEmail,
-} from "@/lib/email-subscriptions";
 import {
   chatReadMarkerKey,
   countUnreadByMatch,
@@ -160,9 +157,6 @@ const ARRIVAL_MIN_MS = 2200;
 const FEED_SETTLE_MS = 2000;
 const ENTERED_SESSION_PREFIX = "amourette-entered";
 const VENUE_NIGHT_SESSION_PREFIX = "amourette-venue-night";
-const EMAIL_PROMPT_ACTIVE_MS = 2 * 60_000;
-const EMAIL_PROMPT_DISMISS_PREFIX = "amourette-email-prompt-dismissed";
-const EMAIL_WAITING_ROOM_OFFERED_PREFIX = "amourette-email-waiting-room-offered";
 // A single card tap unfolds the bio, while two quick taps like the profile.
 // Keep this short enough to feel responsive but long enough for a natural
 // one-handed double tap in a busy room.
@@ -220,36 +214,6 @@ function countUnreadMessages(messages: RoomMessage[], myId: string) {
   return countUnreadByMatch(messages, myId, markers);
 }
 
-// The database calls a venue night by the local date on which it ends at
-// 06:00. Use that same key so dismissing the optional prompt survives refreshes
-// and leave/rejoin without suppressing it forever.
-function venueNightKey(timezone: string, at = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(at);
-  const value = (type: Intl.DateTimeFormatPartTypes) =>
-    Number(parts.find((part) => part.type === type)?.value);
-  const year = value("year");
-  const month = value("month");
-  const day = value("day");
-  const hour = value("hour");
-  const endDate = new Date(Date.UTC(year, month - 1, day + (hour >= 6 ? 1 : 0)));
-  return endDate.toISOString().slice(0, 10);
-}
-
-function emailPromptDismissKey(timezone: string) {
-  return `${EMAIL_PROMPT_DISMISS_PREFIX}:${venueNightKey(timezone)}`;
-}
-
-function emailWaitingRoomOfferedKey(timezone: string) {
-  return `${EMAIL_WAITING_ROOM_OFFERED_PREFIX}:${venueNightKey(timezone)}`;
-}
-
 function removeVenueChannel(channel: RealtimeChannel) {
   void releaseVenueChannel(channel, () => supabase.removeChannel(channel));
 }
@@ -265,7 +229,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   const router = useRouter();
   const session = useRef(createVenueSession());
   const identityCurrent = useRef(true);
-  const getSessionSignal = useCallback(() => session.current.signal, []);
   useLayoutEffect(() => () => session.current.stop(), []);
 
   const [me, setMe] = useState<PublicProfile | null>(null);
@@ -370,18 +333,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
       window.localStorage.getItem(ROOM_HINT_DISMISS_KEY) !== "1" &&
       window.localStorage.getItem(LEGACY_ROOM_HINT_DISMISS_KEY) !== "1"
   );
-  const [emailPromptEligible, setEmailPromptEligible] = useState(false);
-  const [emailPromptOpen, setEmailPromptOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [emailConsent, setEmailConsent] = useState(false);
-  const [emailPromptState, setEmailPromptState] = useState<
-    "idle" | "saving" | "success"
-  >("idle");
-  const [emailPromptError, setEmailPromptError] = useState("");
-  const [waitingRoomEmailVisible, setWaitingRoomEmailVisible] = useState(false);
-  // Already on the list (from the landing, a previous night, or tonight's
-  // popup): the empty room shows a confirmation instead of asking again.
-  const [emailSubscribed, setEmailSubscribed] = useState(false);
   // Empty-room framing. Once the room has held more than just us tonight,
   // "it's filling up" is no longer the honest line to show when it drains back
   // to nobody, so every count that lands is remembered.
@@ -393,15 +344,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   // Transient acknowledgement when the feed drains under the participant
   // (the last profile left, blocked us, or turned into a match).
   const [feedDrained, setFeedDrained] = useState(false);
-  // An answer is being typed on the empty room: hold the feed back rather than
-  // swapping the screen away mid-sentence.
-  const [emptyRoomHeld, setEmptyRoomHeld] = useState(false);
-  const emailPromptElapsedRef = useRef(0);
-  const emailPromptVenueSlugRef = useRef(venueSlug);
-  // Render-safe mirror of the ref above: the render gate can't read a ref's
-  // `.current` during render, so we keep the prompt's venue in state too. It is
-  // set in lockstep with the ref so the stale-venue guard behaves identically.
-  const [emailPromptVenueSlug, setEmailPromptVenueSlug] = useState(venueSlug);
 
   // Locale follows the venue's city once it is known; before that (loading,
   // hard errors) we fall back to the browser language (resolved after mount to
@@ -456,56 +398,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [matchesExpanded]);
 
-  // Count time actually spent using the visible room, not wall-clock time
-  // while the phone is locked. Safety and match overlays always take priority.
-  useEffect(() => {
-    const blocked = Boolean(
-      newMatch || reportTarget || blockTarget || roomMenuOpen || feedbackOpen
-    );
-    if (
-      !emailPromptEligible ||
-      emailPromptOpen ||
-      status !== "ready" ||
-      blocked
-    ) {
-      return;
-    }
-
-    const scope = venueEffect(session.current.signal);
-    const interval = window.setInterval(() => {
-      if (scope.signal.aborted) return;
-      if (document.visibilityState !== "visible") return;
-      emailPromptElapsedRef.current += 1_000;
-      if (emailPromptElapsedRef.current >= EMAIL_PROMPT_ACTIVE_MS) {
-        setEmailPromptOpen(true);
-      }
-    }, 1_000);
-    scope.signal.addEventListener("abort", () => window.clearInterval(interval), { once: true });
-    return scope.stop;
-  }, [
-    emailPromptEligible,
-    emailPromptOpen,
-    status,
-    newMatch,
-    reportTarget,
-    blockTarget,
-    roomMenuOpen,
-    feedbackOpen,
-  ]);
-
-  // Esc-to-dismiss lives in the shared Modal now, gated by its `dismissable`
-  // prop (which we tie to the saving state below).
-
-  useEffect(() => {
-    if (emailPromptState !== "success" || session.current.signal.aborted) return;
-    const scope = venueEffect(session.current.signal);
-    const timeout = window.setTimeout(() => {
-      if (!scope.signal.aborted) setEmailPromptOpen(false);
-    }, 1_800);
-    scope.signal.addEventListener("abort", () => window.clearTimeout(timeout), { once: true });
-    return scope.stop;
-  }, [emailPromptState]);
-
   // The feed's scroll container plus what it takes to keep the profile under
   // the thumb in place across list changes (see the anchoring layout effect).
   const feedRef = useRef<HTMLDivElement | null>(null);
@@ -558,11 +450,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     setMatchesExpanded(false);
     setExpandedId(null);
     setMenuTargetId(null);
-    setEmailPromptOpen(false);
-    setEmailPromptEligible(false);
     setArrivalCue(false);
     setFeedDrained(false);
-    setEmptyRoomHeld(false);
     if (arrivalCueTimerRef.current) clearTimeout(arrivalCueTimerRef.current);
     if (feedDrainedTimerRef.current) clearTimeout(feedDrainedTimerRef.current);
   }, [setRoomCount]);
@@ -909,20 +798,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         setJustLeftVenue(false);
         setEntryEligible(false);
 
-        // The optional email prompt is global to the profile, but its timer
-        // and dismissal state are specific to the current venue night.
-        if (emailPromptVenueSlugRef.current !== venueSlug) {
-          emailPromptVenueSlugRef.current = venueSlug;
-          setEmailPromptVenueSlug(venueSlug);
-          emailPromptElapsedRef.current = 0;
-          setEmailPromptEligible(false);
-          setEmailPromptOpen(false);
-          setEmail("");
-          setEmailConsent(false);
-          setEmailPromptState("idle");
-          setEmailPromptError("");
-        }
-
         // Participants cannot list venues: the slug in the URL is the only
         // way to resolve one (SEC-001).
         const { data: venueRow, error: venueError } = await supabase
@@ -1021,36 +896,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         if (!privateProfile?.adult_confirmed_at) {
           router.replace(profilePath);
           return;
-        }
-
-        // Marketing capture is optional. If its owner-scoped read is
-        // unavailable, fail closed (show no email ask) and continue check-in;
-        // room presence and lifecycle must never depend on this surface.
-        try {
-          const emailSubscription = await getEmailSubscription(signal);
-          if (signal.aborted) return;
-          setEmail(emailSubscription?.email ?? "");
-          const subscribed = emailSubscription?.status === "subscribed";
-          const dismissedTonight =
-            window.localStorage.getItem(
-              emailPromptDismissKey(venueRow.timezone)
-            ) === "1";
-          const offeredInWaitingRoom =
-            window.localStorage.getItem(
-              emailWaitingRoomOfferedKey(venueRow.timezone)
-            ) === "1";
-          setEmailSubscribed(subscribed);
-          setEmailPromptEligible(
-            !subscribed && !dismissedTonight && !offeredInWaitingRoom
-          );
-          // Dismissal suppresses the later modal but only collapses this inline
-          // action. While the guest is waiting, they can still change their mind.
-          setWaitingRoomEmailVisible(!subscribed);
-        } catch (emailSubscriptionError) {
-          if (signal.aborted) return;
-          console.error(emailSubscriptionError);
-          setEmailPromptEligible(false);
-          setWaitingRoomEmailVisible(false);
         }
 
         setMe(myProfile);
@@ -2080,63 +1925,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     restartEntry();
   }
 
-  function dismissEmailPrompt() {
-    if (venue) {
-      window.localStorage.setItem(
-        emailPromptDismissKey(venue.timezone),
-        "1"
-      );
-    }
-    setEmailPromptEligible(false);
-    setEmailPromptOpen(false);
-    setEmailPromptError("");
-  }
-
-  // Showing the inline email card (waiting room or empty live room) is the ask
-  // for tonight: the popup must not come back and repeat it later.
-  const markEmailOffered = useCallback(() => {
-    if (!venue) return;
-    window.localStorage.setItem(emailWaitingRoomOfferedKey(venue.timezone), "1");
-    setEmailPromptEligible(false);
-    setEmailPromptOpen(false);
-  }, [venue]);
-
-  const dismissEmailAction = useCallback(() => {
-    if (!venue) return;
-    window.localStorage.setItem(emailPromptDismissKey(venue.timezone), "1");
-    setEmailPromptEligible(false);
-  }, [venue]);
-
-  const finishEmailAction = useCallback((subscribedEmail: string) => {
-    setEmail(subscribedEmail);
-    setEmailSubscribed(true);
-    setEmailPromptEligible(false);
-  }, []);
-
-  async function submitEmailPrompt(event: FormEvent<HTMLFormElement>) {
-    const signal = session.current.signal;
-    if (signal.aborted) return;
-    event.preventDefault();
-    if (!me || !emailConsent || emailPromptState === "saving") return;
-
-    setEmailPromptState("saving");
-    setEmailPromptError("");
-    try {
-      const result = await subscribeEmail(email, locale, "room_popup", signal);
-      if (signal.aborted) return;
-      setEmail(result.email);
-    } catch (error) {
-      if (signal.aborted) return;
-      console.error(error);
-      setEmailPromptState("idle");
-      setEmailPromptError(s.emailPromptError);
-      return;
-    }
-
-    setEmailPromptEligible(false);
-    setEmailPromptState("success");
-  }
-
   const leaveConfirmation = leaveConfirmationOpen && venue && (
     <Modal
       onClose={() => setLeaveConfirmationOpen(false)}
@@ -2489,14 +2277,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         guaranteedLaunchTime={guaranteedLaunchTime}
         hasBio={Boolean(me?.bio)}
         polishPath={`/profile?edit=1&venue=${encodeURIComponent(venueSlug)}`}
-        locale={locale}
-        emailActionVisible={waitingRoomEmailVisible}
-        emailSubscribed={emailSubscribed}
-        initialEmail={email}
-        onEmailOffered={markEmailOffered}
-        onEmailDismissed={dismissEmailAction}
-        onEmailSubscribed={finishEmailAction}
-        getSessionSignal={getSessionSignal}
         errorMessage={errorMsg}
         onLeave={requestLeave}
         s={s}
@@ -2561,6 +2341,10 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
                 {s.rejoin}
               </button>
             )}
+            {/* #617: where the next dates are announced, once the night is over for them. */}
+            <div className="mt-8 w-full max-w-xs">
+              <InstagramCard s={s} />
+            </div>
           </>
         ) : venue ? (
           <>
@@ -2684,12 +2468,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
 
   const visible = candidates.filter((c) => !matchedIds.has(c.id));
   const emptyVariant = emptyRoomVariant({ roomCount, roomHadCrowd });
-  // An answer being typed holds the feed back; the arrival is announced instead
-  // and entering it is one tap. The hold is deliberately narrow: an open but
-  // untouched form lets the feed through, because a room that stays empty while
-  // people are arriving is indistinguishable from a broken one.
-  const showEmptyRoom = visible.length === 0 || emptyRoomHeld;
-  const pendingArrivals = visible.length > 0 && emptyRoomHeld;
+  const showEmptyRoom = visible.length === 0;
   // The person the open ⋯ menu acts on, never a fallback: if they left the feed
   // while the menu was open, their safety actions disappear rather than move to
   // someone else.
@@ -2869,21 +2648,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               </button>
             </div>
           </div>
-          {/* Someone arrived while an answer is being typed in the empty room
-              (#518): a pill beside the live count, inside the chrome, so it
-              never covers the matches or the text, and the draft stays put.
-              Tapping it enters the feed. */}
-          {pendingArrivals && (
-            <button
-              type="button"
-              onClick={() => setEmptyRoomHeld(false)}
-              aria-live="polite"
-              className="room-arrival-drop pointer-events-auto inline-flex items-center gap-2 rounded-full border border-blush/45 bg-velvet/90 px-3.5 py-1.5 font-body text-[13px] text-cream shadow-[0_8px_24px_rgba(0,0,0,.45)] backdrop-blur transition-transform active:scale-[0.98] motion-reduce:active:scale-100"
-            >
-              {s.empty.heldArrival}
-              <span aria-hidden className="text-blush">→</span>
-            </button>
-          )}
           </div>
         </div>
 
@@ -3018,8 +2782,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           <PhotoStatus variant="room" state={photoState.state} locale={locale} href={polishPath} />
         ) : showEmptyRoom ? (
           /* An empty feed is a moment in the night, not a dead end (#118): an
-             honest reframe of what is happening, the bio lever, and the
-             next-nights email. The feed takes over on its own as soon as
+             honest reframe of what is happening, the bio lever, and where
+             the next dates are announced. The feed takes over on its own as soon as
              someone eligible shows up. */
           <EmptyLiveRoom
             variant={emptyVariant}
@@ -3027,14 +2791,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             polishPath={polishPath}
             /* A match reveal is acknowledgement enough on its own. */
             notice={feedDrained && !newMatch ? s.empty.feedDrained : null}
-            locale={locale}
-            initialEmail={email}
-            emailSubscribed={emailSubscribed}
-            onEmailOffered={markEmailOffered}
-            onEmailDismissed={dismissEmailAction}
-            onEmailSubscribed={finishEmailAction}
-            getSessionSignal={getSessionSignal}
-            onHoldChange={setEmptyRoomHeld}
             onLeave={requestLeave}
             withMatches={matches.length > 0}
             s={s}
@@ -3206,87 +2962,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             </div>
           </div>
         </div>
-      )}
-
-      {emailPromptOpen &&
-        emailPromptVenueSlug === venueSlug &&
-        !newMatch &&
-        !reportTarget &&
-        !blockTarget && (
-        <Modal
-          onClose={dismissEmailPrompt}
-          dismissable={emailPromptState !== "saving"}
-          closeLabel={s.emailPromptClose}
-          labelledById="email-prompt-title"
-        >
-          <form onSubmit={submitEmailPrompt}>
-            <BrandLogo align="start" />
-            <h2
-              id="email-prompt-title"
-              className="font-display mt-4 pr-10 text-3xl font-medium"
-            >
-              {s.emailPromptTitle}
-            </h2>
-
-            {emailPromptState === "success" ? (
-              <p className="mt-5 leading-relaxed text-taupe" aria-live="polite">
-                {s.emailPromptSuccess}
-              </p>
-            ) : (
-              <>
-                <p className="mt-3 leading-relaxed text-taupe">
-                  {s.emailPromptBody}
-                </p>
-                <input
-                  type="email"
-                  name="email"
-                  autoComplete="email"
-                  autoFocus
-                  required
-
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder={s.emailPromptPlaceholder}
-                  className="night-input mt-5 px-4 py-3"
-                />
-                <label className="mt-4 flex items-start gap-3 text-sm leading-relaxed text-taupe">
-                  <input
-                    type="checkbox"
-                    required
-                    checked={emailConsent}
-                    onChange={(event) => setEmailConsent(event.target.checked)}
-                    className="mt-1 h-4 w-4 shrink-0 accent-[var(--wine)]"
-                  />
-                  <span>{s.emailPromptConsent}</span>
-                </label>
-                {emailPromptError && (
-                  <p className="mt-3 text-sm text-blush" aria-live="polite">
-                    {emailPromptError}
-                  </p>
-                )}
-                <div className="mt-6 grid gap-3">
-                  <button
-                    type="submit"
-                    disabled={emailPromptState === "saving"}
-                    className="night-button bg-cream px-5 py-3 text-ink disabled:opacity-60"
-                  >
-                    {emailPromptState === "saving"
-                      ? s.emailPromptSaving
-                      : s.emailPromptSubmit}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={emailPromptState === "saving"}
-                    onClick={dismissEmailPrompt}
-                    className="night-button night-button-secondary px-5 py-3 disabled:opacity-60"
-                  >
-                    {s.emailPromptNotNow}
-                  </button>
-                </div>
-              </>
-            )}
-          </form>
-        </Modal>
       )}
 
       {reportModal}

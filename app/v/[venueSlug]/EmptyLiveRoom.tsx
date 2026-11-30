@@ -21,12 +21,13 @@
 //
 // The live count is intentionally NOT repeated here: the persistent room chrome
 // already renders "Amourette · venue · ● N" at the top. There is no notify
-// opt-in either — web push needs an installed PWA on iOS, rejected in #119, so
-// the only notification we can honestly promise is the next-nights email.
+// opt-in either: web push needs an installed PWA on iOS, rejected in #119. The
+// next-nights email is asked on the booking form, so this card points to
+// Instagram, where the next dates are announced (#617).
 
-import { BioCard, EmailOptInCard } from "./RoomCards";
+import { BioCard, InstagramCard } from "./RoomCards";
 import type { EmptyRoomVariant } from "@/lib/empty-room";
-import { t, type Locale } from "@/lib/strings";
+import { t } from "@/lib/strings";
 
 type RoomStrings = (typeof t)["en"]["room"];
 
@@ -35,14 +36,6 @@ export function EmptyLiveRoom({
   hasBio,
   polishPath,
   notice,
-  locale,
-  initialEmail,
-  emailSubscribed,
-  onEmailOffered,
-  onEmailDismissed,
-  onEmailSubscribed,
-  getSessionSignal,
-  onHoldChange,
   onLeave,
   withMatches,
   s,
@@ -52,16 +45,6 @@ export function EmptyLiveRoom({
   polishPath: string;
   // Transient acknowledgement when the feed drained under the participant.
   notice: string | null;
-  locale: Locale;
-  initialEmail: string;
-  emailSubscribed: boolean;
-  onEmailOffered: () => void;
-  onEmailDismissed: () => void;
-  onEmailSubscribed: (email: string) => void;
-  getSessionSignal: () => AbortSignal;
-  // True while an answer is actually being typed here: the room holds the feed
-  // back rather than swapping the screen away under the participant.
-  onHoldChange: (holding: boolean) => void;
   onLeave: () => void;
   // The floating match row sits under the room chrome and ends about 56px
   // lower (#518). The content moves down by 40px: the title clears the chip
@@ -125,23 +108,7 @@ export function EmptyLiveRoom({
 
         <div className="mt-4 grid gap-3">
           <BioCard hasBio={hasBio} polishPath={polishPath} s={s} />
-          {/* Its own source: this is an inline card on the empty room, not the
-              2-minute popup it replaces here, and `source` records where we
-              asked. Same consent version as the other live-night surfaces. */}
-          <EmailOptInCard
-            title={s.emailCard.title}
-            body={s.emailCard.body}
-            initialEmail={initialEmail}
-            locale={locale}
-            source="empty_room"
-            subscribed={emailSubscribed}
-            onOffered={onEmailOffered}
-            onDismissed={onEmailDismissed}
-            onSubscribed={onEmailSubscribed}
-            getSessionSignal={getSessionSignal}
-            onHoldChange={onHoldChange}
-            s={s}
-          />
+          <InstagramCard s={s} />
         </div>
 
         <button
