@@ -1163,6 +1163,16 @@ is never accepted from a browser request and does not change consent, recipient
 selection, or the sending identity. `test:email-delivery` covers the configured
 override/default wiring; actual reply delivery requires a production mailbox test.
 
+### No email input during the night (#617, 2026-11-30)
+
+The live-room popup and the waiting-room and empty-room email cards are removed:
+the room no longer renders an email field, reads the owner's subscription, or
+calls `/api/email/subscribe`. The sources `room_popup`, `waiting_room` and
+`empty_room` stay in the API allowlist and the table CHECK for the existing
+records; no screen submits them. The cards that replace them are a fixed link to
+`INSTAGRAM_URL` with no input. `scripts/test-email-ui.ts` fails if a room file
+reads or submits an email again.
+
 ### Current email consent versions (#142 follow-up, 2026-09-30)
 
 The service-only `subscribe_to_marketing_email` RPC requires an exact, non-null
