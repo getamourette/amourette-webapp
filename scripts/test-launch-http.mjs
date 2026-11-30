@@ -71,6 +71,7 @@ try{
    assert.equal(await reserve('?via=instagram'),`/events/${first}?via=instagram`);
    for(const query of ['','?via=bogus','?via=instagram&via=street','?via=%3Cscript%3E'])assert.equal(await reserve(query),`/events/${first}`,query);
    assert.equal(await reserve('?utm_source=ig&via=venue_story'),`/events/${first}?via=venue_story`,'other parameters are dropped');
+   for(const via of ['friends','luma','creator','groups'])assert.equal(await reserve(`?via=${via}`),`/events/${first}?via=${via}`,`#627 channel ${via}`);
    await admin(db,'select admin_set_launch_landing_visibility($1,false)',[first]);
    assert.equal(await reserve('?via=street'),'/?via=street','a night hidden from the landing page is not linked either');
    await admin(db,'select admin_set_launch_landing_visibility($1,true)',[first]);

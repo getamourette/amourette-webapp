@@ -64,6 +64,18 @@ test('an unknown, empty or repeated link channel is not relayed', async ({ conte
   }
 });
 
+test('the four channels added for December 10 are relayed to the night page (#627)', async ({ context, page }) => {
+  const s = landingStrings.fr;
+  await openLanding(context, page, { event });
+  const book = page.getByRole('link', { name: s.book, exact: true });
+  for (const via of ['friends', 'luma', 'creator', 'groups']) {
+    await page.goto(`/?via=${via}`);
+    await expect(book).toHaveAttribute('href', `/events/${night}?via=${via}`);
+  }
+  await book.click();
+  await expect(page).toHaveURL(`/events/${night}?via=groups`);
+});
+
 for (const [name, next] of [['no night is open', { event: null }], ['the next night cannot be read', 'unavailable']] as const) {
   test(`the waiting ticket replaces the booking button when ${name}`, async ({ context, page }) => {
     const s = landingStrings.fr;

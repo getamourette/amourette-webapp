@@ -4,8 +4,10 @@ import { isRecord, isUuid, isValidEmail, isValidText, normalizeEmail } from "./i
 import { isGender, type Gender } from "./profile.ts";
 
 // Where the reservation link was posted (#561), read from the `via` URL parameter.
-// A closed set: anything else is recorded as absent, never refused.
-export const BOOKING_CHANNELS = ["street", "instagram", "venue_flyer", "venue_story"] as const;
+// A closed set: anything else is recorded as absent, never refused. #627 added
+// friends of friends, the Luma listing, micro-creators and local groups; the
+// database check and record_launch_reservation_channel list the same values.
+export const BOOKING_CHANNELS = ["street", "instagram", "venue_flyer", "venue_story", "friends", "luma", "creator", "groups"] as const;
 export type BookingChannel = typeof BOOKING_CHANNELS[number];
 export function bookingChannel(value: unknown): BookingChannel | null {
   return typeof value === "string" && (BOOKING_CHANNELS as readonly string[]).includes(value) ? value as BookingChannel : null;

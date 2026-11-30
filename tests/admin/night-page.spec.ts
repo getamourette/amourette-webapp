@@ -22,7 +22,7 @@ async function dashboard(page: Page, options: { configured?: boolean; terminal?:
     reads: [] as { endpoint: string; select: string | null; id: string | null; venueId: string | null }[],
     failOverlap: false, failOverview: false, configurationRefusal: "",
     genderCounts: { woman: 14, man: 11, nonbinary: 1, unspecified: 0 } as null | Record<"woman" | "man" | "nonbinary" | "unspecified", number>,
-    channelCounts: { street: 9, instagram: 12, venue_flyer: 3, venue_story: 2, unspecified: 0 } as null | Record<"street" | "instagram" | "venue_flyer" | "venue_story" | "unspecified", number>,
+    channelCounts: { street: 9, instagram: 12, venue_flyer: 3, venue_story: 2, friends: 5, luma: 7, creator: 4, groups: 6, unspecified: 0 } as null | Record<"street" | "instagram" | "venue_flyer" | "venue_story" | "friends" | "luma" | "creator" | "groups" | "unspecified", number>,
     holdNight: null as Promise<void> | null,
     survey: { enabled: false, send_at: "2026-10-21T09:00:00Z", queued: 0, answers: 0, matched_yes: 0, matched_no: 0, talked_yes: 0, talked_no: 0, at_ease_yes: 0, at_ease_somewhat: 0, at_ease_no: 0,
       heard_friend: 0, heard_instagram: 0, heard_venue: 0, heard_street: 0, heard_other: 0 },
@@ -142,7 +142,7 @@ test("reservation overview shows confirmed bookings by reservation link (#561)",
   await page.setViewportSize({ width: 390, height: 844 });
   const state = await dashboard(page);
   const totals = page.getByLabel("Confirmed bookings by link");
-  for (const [label, count] of [["Street", "9"], ["Instagram", "12"], ["Venue flyer", "3"], ["Venue story", "2"], ["No link recorded", "0"]]) {
+  for (const [label, count] of [["Street", "9"], ["Instagram", "12"], ["Venue flyer", "3"], ["Venue story", "2"], ["Friends of friends", "5"], ["Luma", "7"], ["Creators", "4"], ["Local groups", "6"], ["No link recorded", "0"]]) {
     await expect(totals.getByText(label, { exact: true }).locator("..")).toContainText(count);
   }
   await expect(totals).toContainText("Payment holds are not counted.");
