@@ -116,14 +116,16 @@ await check('never early, never late: not before the night ends, not more than t
   await queue(plus(await sendAt(late.id), 3 * 24 * 60 + 1)); assert.deepEqual(await surveys(b), [], 'window closed');
 });
 
-// A night that started 30 hours ago: its survey time (11:00 the next day) has
-// passed within the last three days, so the worker path runs at the real clock.
-const n = await night({ hoursAgo: 30 }), guest = await booking(n, 'fr'); await arrive(guest); await happened(n); await enable(n.id);
+// A night that started 48 hours ago: its survey time (11:00 the next day) passed
+// between 13 and 37 hours ago at any hour of the real clock, inside the three-day
+// window. 30 hours failed every morning from 06:00 to 11:00 Paris time, when the
+// survey time was still ahead.
+const n = await night({ hoursAgo: 48 }), guest = await booking(n, 'fr'); await arrive(guest); await happened(n); await enable(n.id);
 await db.query("select private.queue_launch_surveys(private.launch_survey_at(n.waiting_opens_at,v.timezone)+interval '1 minute') from venue_nights n join venues v on v.id=n.venue_id where n.id=$1", [n.id]);
 assert.deepEqual(await surveys(guest), ['queued']);
 
 await check('turning the survey off before the worker claims it suppresses the queued email', async () => {
-  const m = await night({ hoursAgo: 30 }), a = await booking(m); await arrive(a); await happened(m); await enable(m.id);
+  const m = await night({ hoursAgo: 48 }), a = await booking(m); await arrive(a); await happened(m); await enable(m.id);
   await db.query("select private.queue_launch_surveys(private.launch_survey_at(n.waiting_opens_at,v.timezone)+interval '1 minute') from venue_nights n join venues v on v.id=n.venue_id where n.id=$1", [m.id]);
   await enable(m.id, false);
   assert.equal((await admin('select admin_launch_survey($1) result', [m.id]))[0].result.enabled, false);
@@ -181,7 +183,7 @@ await check('one answer per link, kept only as per-night counters; the next-nigh
 });
 
 await check('without the box ticked, nobody is subscribed; an expired link records nothing', async () => {
-  const m = await night({ hoursAgo: 30 }), a = await booking(m, 'en'), b = await booking(m); await arrive(a); await arrive(b); await happened(m); await enable(m.id);
+  const m = await night({ hoursAgo: 48 }), a = await booking(m, 'en'), b = await booking(m); await arrive(a); await arrive(b); await happened(m); await enable(m.id);
   await db.query("select private.queue_launch_surveys(private.launch_survey_at(n.waiting_opens_at,v.timezone)+interval '1 minute') from venue_nights n join venues v on v.id=n.venue_id where n.id=$1", [m.id]);
   const job = await rpc('claim_launch_access_mail', { p_origin: origin, p_recipients: [a.email] });
   const t = randomBytes(32).toString('hex'); await rpc('bind_launch_survey_mail', { p_id: job.id, p_claim: job.claim, p_token: t });
