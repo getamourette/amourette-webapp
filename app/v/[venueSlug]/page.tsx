@@ -272,6 +272,14 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [feedbackAlreadySent, setFeedbackAlreadySent] = useState(false);
   const [feedbackStatusKnown, setFeedbackStatusKnown] = useState(false);
+  // #617: after leaving, the night's feedback form is offered on the departure
+  // screen. Leaving comes first and stays one tap; the form only remembers which
+  // presence it is for, since leaving stops the room session.
+  const [departedFeedback, setDepartedFeedback] = useState<{ presenceId: string } | null>(null);
+  const departedFeedbackRef = useRef<{ presenceId: string } | null>(null);
+  const [departedBody, setDepartedBody] = useState("");
+  const [departedState, setDepartedState] = useState<"idle" | "sending" | "sent">("idle");
+  const [departedError, setDepartedError] = useState("");
   const [roomMenuOpen, setRoomMenuOpen] = useState(false);
   // The person the open ⋯ menu acts on: the card on screen when the menu was
   // opened, read from the real scroll position and frozen until it closes (#473).
@@ -440,6 +448,11 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     setFeedbackError("");
     setFeedbackPending(false);
     setFeedbackFromLeave(false);
+    departedFeedbackRef.current = null;
+    setDepartedFeedback(null);
+    setDepartedBody("");
+    setDepartedState("idle");
+    setDepartedError("");
     setRoomMenuOpen(false);
     setReportTarget(null);
     setReportSomeone(null);
@@ -1905,14 +1918,43 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
       } else if (!presenceHasEnded(data, activePresenceId)) {
         throw new Error("Departure was not confirmed");
       }
+      const offerFeedback = feedbackStatusKnown && !feedbackAlreadySent ? { presenceId: activePresenceId } : null;
       setJustLeftVenue(true);
       stopRoom("left");
+      departedFeedbackRef.current = offerFeedback;
+      setDepartedFeedback(offerFeedback);
     } catch (error) {
       if (signal.aborted) return;
       console.warn("Could not confirm departure", error);
       setErrorMsg(s.leaveError);
       setLeavePending(false);
     }
+  }
+
+  async function submitDepartedFeedback(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const target = departedFeedbackRef.current;
+    if (!target || departedState !== "idle") return;
+    if (!isValidText(departedBody, VENUE_FEEDBACK_MAX_LENGTH)) {
+      setDepartedError(s.feedbackInvalid);
+      return;
+    }
+    setDepartedState("sending");
+    setDepartedError("");
+    // The room session is stopped once the guest has left: this request has
+    // no room signal, so its answer is dropped if the screen moved on.
+    const { error } = await supabase.rpc("submit_venue_feedback", {
+      p_presence_id: target.presenceId,
+      p_body: departedBody,
+    });
+    if (departedFeedbackRef.current !== target) return;
+    if (error) {
+      setDepartedState(error.code === "23505" ? "sent" : "idle");
+      if (error.code !== "23505") setDepartedError(s.feedbackError);
+      return;
+    }
+    setDepartedState("sent");
+    setDepartedBody("");
   }
 
   async function rejoin() {
@@ -2340,6 +2382,29 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               >
                 {s.rejoin}
               </button>
+            )}
+            {departedFeedback && (
+              departedState === "sent" ? (
+                <p className="night-muted mt-8 w-full max-w-xs text-sm" role="status">{s.feedbackThanks}</p>
+              ) : (
+                <form onSubmit={submitDepartedFeedback} className="mt-8 grid w-full max-w-xs gap-3 text-left" noValidate>
+                  <h2 className="font-display text-xl text-cream">{s.feedbackTitle}</h2>
+                  <p className="night-muted text-sm">{s.feedbackPrompt}</p>
+                  <label htmlFor="departed-feedback-body" className="sr-only">{s.feedbackPlaceholder}</label>
+                  <textarea id="departed-feedback-body" value={departedBody}
+                    onChange={(event) => setDepartedBody(event.target.value)}
+                    placeholder={s.feedbackPlaceholder} rows={4}
+                    aria-describedby={`departed-feedback-count${departedError ? " departed-feedback-error" : ""}`}
+                    aria-invalid={departedError ? true : undefined}
+                    className="night-input w-full resize-y p-3 text-sm" />
+                  <p id="departed-feedback-count" className="night-muted text-xs">{Array.from(departedBody.trim()).length}/{VENUE_FEEDBACK_MAX_LENGTH}</p>
+                  {departedError && <p id="departed-feedback-error" className="text-sm text-blush" role="alert">{departedError}</p>}
+                  <button type="submit" disabled={departedState === "sending"}
+                    className="night-button night-button-secondary px-5 py-3 disabled:opacity-60">
+                    {departedState === "sending" ? s.feedbackSending : s.feedbackSubmit}
+                  </button>
+                </form>
+              )
             )}
             {/* #617: where the next dates are announced, once the night is over for them. */}
             <div className="mt-8 w-full max-w-xs">

@@ -144,7 +144,11 @@ if (!process.exitCode) {
     const versionBlock = subscriptionSource.match(/EMAIL_CONSENT_VERSIONS[^=]*=\s*\{([^}]+)\}/)?.[1];
     assert.ok(versionBlock, 'the app declares its consent versions');
     const versions = Object.fromEntries([...versionBlock.matchAll(/(\w+):\s*"([^"]+)"/g)].map((match) => [match[1], match[2]]));
-    assert.deepEqual(Object.keys(versions).sort(), ['empty_room', 'landing', 'room_popup', 'subscription_management', 'waiting_room']);
+    assert.deepEqual(Object.keys(versions).sort(), ['empty_room', 'landing', 'reservation', 'room_popup', 'subscription_management', 'waiting_room']);
+    // The booking source (#617) arrives with a later migration than this replay
+    // reaches; scripts/test-launch-survey.mjs checks it on the full schema.
+    assert.equal(versions.reservation, 'reservation-next-nights-v1');
+    delete versions.reservation;
     const subscribe = async (owner, email, locale, source, version) => {
       const { rows } = await consentDb.query('select public.subscribe_to_marketing_email($1,$2,$3,$4,$5) result', [owner, email, locale, source, version]);
       return rows[0].result;

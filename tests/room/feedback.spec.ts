@@ -91,3 +91,49 @@ test("a failed feedback-status check never exposes the feedback actions", async 
   const leaveDialog = page.getByRole("dialog", { name: "Leave?", exact: true });
   await expect(leaveDialog.getByRole("button", { name: "Give feedback before leaving", exact: true })).toHaveCount(0);
 });
+
+// #617: leaving stays one tap; the feedback form comes after it, on the screen
+// after leaving, and the answer is stored for the night the guest just left.
+test("feedback is offered after leaving, once, and stored for the night left", async ({ data, contextFor }) => {
+  const venue = await data.venue();
+  const alice = await data.identity("Alice", "woman");
+  const bob = await data.identity("Bob", "man");
+  await data.checkIn(venue, [alice, bob]);
+  const leaveRoom = async (identity: typeof alice, feedbackFirst?: string) => {
+    const page = await (await contextFor(identity)).newPage();
+    await page.addInitScript(() => localStorage.setItem("amourette-room-hint-dismissed", "1"));
+    await page.goto(`/v/${venue.slug}`);
+    const menu = await openRoomMenu(page);
+    await menu.getByRole("button", { name: "Leave", exact: true }).click();
+    const leaveDialog = page.getByRole("dialog", { name: "Leave?", exact: true });
+    if (feedbackFirst) {
+      await leaveDialog.getByRole("button", { name: "Give feedback before leaving", exact: true }).click();
+      const feedback = page.getByRole("dialog", { name: "How was tonight?" });
+      await feedback.getByPlaceholder("Your feedback", { exact: true }).fill(feedbackFirst);
+      await feedback.getByRole("button", { name: "Send feedback", exact: true }).click();
+      await feedback.getByRole("button", { name: "Continue", exact: true }).click();
+    }
+    await leaveDialog.getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "You’ve left" })).toBeVisible();
+    return page;
+  };
+
+  const alicePage = await leaveRoom(alice);
+  await expect(alicePage.getByRole("heading", { name: "How was tonight?" })).toBeVisible();
+  const field = alicePage.getByLabel("Your feedback", { exact: true });
+  await field.fill("   ");
+  await alicePage.getByRole("button", { name: "Send feedback", exact: true }).click();
+  await expect(field).toHaveAccessibleDescription(/Write up to 500 characters before sending\./);
+  await field.fill("Leaving felt easy.");
+  await alicePage.getByRole("button", { name: "Send feedback", exact: true }).click();
+  await expect(alicePage.getByRole("status").filter({ hasText: "Thanks for helping us improve Amourette." })).toBeVisible();
+  const stored = await data.service.from("venue_feedback")
+    .select("body").eq("profile_id", alice.id).eq("venue_night_id", venue.nightId).single();
+  expect(stored.error).toBeNull();
+  expect(stored.data?.body).toBe("Leaving felt easy.");
+
+  // A guest who already shared feedback tonight is not asked again.
+  const bobPage = await leaveRoom(bob, "Already said before leaving.");
+  await expect(bobPage.getByRole("link", { name: /@amouretteapp/ })).toBeVisible();
+  await expect(bobPage.getByRole("heading", { name: "How was tonight?" })).toHaveCount(0);
+});

@@ -30,8 +30,12 @@ try {
     create table public.presence(id uuid primary key, profile_id uuid not null references public.profiles,
       venue_id uuid not null references public.venues, venue_night_id uuid not null references public.venue_nights,
       left_at timestamptz);
+    create table public.venue_ejections(venue_night_id uuid not null references public.venue_nights,
+      profile_id uuid not null references public.profiles, expires_at timestamptz);
   `);
   await db.exec(readFileSync('supabase/migrations/20260918230000_venue_feedback.sql', 'utf8'));
+  // #617: feedback is also offered on the screen after leaving.
+  await db.exec(readFileSync('supabase/migrations/20261201001600_feedback_after_leaving.sql', 'utf8'));
   const me = '00000000-0000-0000-0000-000000000001';
   const other = '00000000-0000-0000-0000-000000000002';
   const venue = '00000000-0000-0000-0000-000000000003';
@@ -74,13 +78,23 @@ try {
   await db.exec('reset role');
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [other]);
   await db.query('update presence set left_at=now() where id=$1', [theirPresence]);
-  await assert.rejects(() => db.query('select submit_venue_feedback($1,$2)', [theirPresence, 'after leaving']));
+  // Removed from the night: no feedback, even after leaving.
+  await db.query('insert into venue_ejections(venue_night_id,profile_id) values($1,$2)', [night, other]);
+  await assert.rejects(() => db.query('select submit_venue_feedback($1,$2)', [theirPresence, 'removed']));
   assert.equal(await count(), 1);
-  await db.query('update presence set left_at=null where id=$1', [theirPresence]);
+  await db.query("update venue_ejections set expires_at=now()-interval '1 second' where profile_id=$1", [other]);
+  // #617: a guest who left tonight can still give feedback while the night is open.
+  await db.query("update venue_nights set closes_at=now()+interval '1 hour' where id=$1", [night]);
+  await db.query('select submit_venue_feedback($1,$2)', [theirPresence, 'after leaving']);
+  assert.equal(await count(), 2);
+  await db.query('delete from venue_feedback where profile_id=$1', [other]);
   await db.query("update venue_nights set closes_at=now()-interval '1 second' where id=$1", [night]);
   await assert.rejects(() => db.query('select submit_venue_feedback($1,$2)', [theirPresence, 'after closing']));
   assert.equal(await count(), 1);
-  console.log('venue feedback SQL boundaries passed');
+  await db.query("update venue_nights set closes_at=now()+interval '1 hour', status='ended', terminal_at=now() where id=$1", [night]);
+  await assert.rejects(() => db.query('select submit_venue_feedback($1,$2)', [theirPresence, 'after the night ended']));
+  assert.equal(await count(), 1);
+  console.log('venue feedback SQL boundaries passed, including after leaving (#617)');
 } finally {
   await db.close();
 }

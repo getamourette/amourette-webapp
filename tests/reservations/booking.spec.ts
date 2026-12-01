@@ -15,6 +15,8 @@ const missingSummary = (locale: Locale, fields: ("name" | "gender" | "email" | "
   const key = { name: s.missingName, gender: s.missingGender, email: s.missingEmail, consent: s.missingConsent };
   return s.missing.replace("{list}", new Intl.ListFormat(locale, { type: "conjunction" }).format(fields.map(f => key[f]))); };
 const retainedAccept = (locale: Locale) => cancellationStrings[locale].retainedAccept.replace("{amount}", depositLabel(1000, "eur", locale));
+// #617: the form also carries the optional next-nights box; name the box a step ticks.
+const acceptBox = (page: Page, locale: Locale = "en") => page.getByRole("checkbox", { name: bookingStrings[locale].accept });
 async function setup(page: Page, locale: Locale = "en", query = "") {
   await page.clock.setFixedTime(new Date(now));
   const event = { night_id: night, venue_name: "Le Salon", city: "Paris", address: "12 rue de la Rencontre", timezone: "Europe/Paris", now,
@@ -91,7 +93,7 @@ test("a created hold leaves for Stripe Checkout by top-level navigation, without
     return route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Stripe Checkout stub</title><h1>Stripe Checkout stub</h1>" });
   });
   await page.getByLabel(s.name, { exact: true }).fill("Alice"); await page.getByLabel(s.email, { exact: true }).first().fill("guest@example.com");
-  await page.getByRole("radio", { name: t.en.genders.woman, exact: true }).check(); await page.getByRole("checkbox").check();
+  await page.getByRole("radio", { name: t.en.genders.woman, exact: true }).check(); await acceptBox(page).check();
   await page.getByRole("button", { name: new RegExp(s.reserve.split("{amount}")[0]) }).click();
   await expect(page).toHaveURL(checkout);
   await expect(page.getByRole("heading", { name: "Stripe Checkout stub" })).toBeVisible();
@@ -103,7 +105,7 @@ test("the reservation link's channel travels with the booking, its resume and a 
   const state = await setup(page, "en", "?via=venue_story"); const s = bookingStrings.en;
   const fill = async () => {
     await page.getByLabel(s.name, { exact: true }).fill("Alice"); await page.getByLabel(s.email, { exact: true }).first().fill("guest@example.com");
-    await page.getByRole("radio", { name: t.en.genders.woman, exact: true }).check(); await page.getByRole("checkbox").check();
+    await page.getByRole("radio", { name: t.en.genders.woman, exact: true }).check(); await acceptBox(page).check();
     await page.getByRole("button", { name: new RegExp(s.reserve.split("{amount}")[0]) }).click();
   };
   await fill();
@@ -124,7 +126,7 @@ test("an unknown or repeated channel value is left out of the booking, never ref
     const context = await browser.newContext({ ...test.info().project.use, viewport: { width: 390, height: 844 } }); const page = await context.newPage();
     const state = await setup(page, "en", query); const s = bookingStrings.en;
     await page.getByLabel(s.name, { exact: true }).fill("Alice"); await page.getByLabel(s.email, { exact: true }).first().fill("guest@example.com");
-    await page.getByRole("radio", { name: t.en.genders.woman, exact: true }).check(); await page.getByRole("checkbox").check();
+    await page.getByRole("radio", { name: t.en.genders.woman, exact: true }).check(); await acceptBox(page).check();
     await page.getByRole("button", { name: new RegExp(s.reserve.split("{amount}")[0]) }).click();
     await expect(page).toHaveURL(new RegExp(`/reservations/${id}`));
     expect(state.createInputs).toHaveLength(1);
@@ -143,7 +145,7 @@ for (const locale of ["en", "fr", "es"] as const) {
       const box = await button.boundingBox(); expect(box).not.toBeNull(); expect(box!.x + box!.width).toBeLessThanOrEqual(320);
     }
     await page.screenshot({ path: info.outputPath(`form-${locale}.png`), fullPage: true });
-    await page.getByRole("checkbox").check(); state.failCreate = true; await submit.click();
+    await acceptBox(page, locale).check(); state.failCreate = true; await submit.click();
     // #354: gender is required; a missing answer is refused before any booking effect.
     await expect(page.getByRole("main").getByRole("alert")).toHaveText(missingSummary(locale, ["gender"])); expect(state.create).toBe(0);
     await expect(page.getByRole("radiogroup", { name: s.gender })).toContainText(s.needGender);
@@ -298,7 +300,7 @@ for (const locale of ["en", "fr"] as const) test(`${locale}: an empty submit fla
   await expect(name).not.toHaveAttribute("aria-invalid", "true"); await expect(page.getByText(s.errName, { exact: true })).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(missingSummary(locale, ["gender", "email", "consent"]));
   // A malformed email is named too, not only an empty one.
-  await email.fill("alice@"); await page.getByRole("radio", { name: t[locale].genders.woman, exact: true }).check(); await page.getByRole("checkbox").check();
+  await email.fill("alice@"); await page.getByRole("radio", { name: t[locale].genders.woman, exact: true }).check(); await acceptBox(page, locale).check();
   await page.getByRole("button", { name: s.reserve, exact: true }).click(); expect(state.create).toBe(0);
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(missingSummary(locale, ["email"]));
   await email.fill("alice@example.com"); await page.getByRole("button", { name: s.reserve, exact: true }).click();
@@ -390,18 +392,18 @@ test("pre-allocation refusal lets an interrupted draft accept the new late terms
   await page.getByLabel("First name", { exact: true }).fill("Alice");
   await page.getByLabel("Email address", { exact: true }).first().fill("guest@example.com");
   await page.getByRole("radio", { name: "Man", exact: true }).check();
-  await page.getByRole("checkbox").check(); await page.getByRole("button", { name: bookingStrings.en.reserve, exact: true }).click();
+  await acceptBox(page).check(); await page.getByRole("button", { name: bookingStrings.en.reserve, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/reservations/${id}`));
   state.event.now = "2026-10-19T12:00:00Z"; state.rejectCreate = "booking_refused";
   await page.getByRole("button", { name: bookingStrings.en.resume }).click();
   await expect(page).toHaveURL(new RegExp(`/events/${night}`));
   expect(await page.evaluate(id => sessionStorage.getItem(`amourette-reservation:${id}`), id)).toBeNull();
-  await expect(page.getByRole("checkbox")).toHaveCount(2);
+  await expect(page.getByRole("checkbox")).toHaveCount(3); await expect(page.getByRole("checkbox", { name: bookingStrings.en.lateAccept })).toBeVisible();
   state.rejectCreate = ""; state.failCreate = false; state.statusMissing = false;
   await page.getByLabel("First name", { exact: true }).fill("Alice");
   await page.getByLabel("Email address", { exact: true }).first().fill("guest@example.com");
   await page.getByRole("radio", { name: "Man", exact: true }).check();
-  for (const checkbox of await page.getByRole("checkbox").all()) await checkbox.check();
+  await acceptBox(page).check(); await page.getByRole("checkbox", { name: bookingStrings.en.lateAccept }).check();
   await page.getByRole("button", { name: bookingStrings.en.reserve, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/reservations/${id}`));
   expect(state.createInputs[0]).toMatchObject({ booking: { late_ack: false, gender: "man" } });
@@ -413,7 +415,7 @@ test("a connection at its unpaid-hold limit is told to finish a pending payment 
   await page.getByLabel("First name", { exact: true }).fill("Alice");
   await page.getByLabel("Email address", { exact: true }).first().fill("guest@example.com");
   await page.getByRole("radio", { name: "Woman", exact: true }).check();
-  await page.getByRole("checkbox").check(); await page.getByRole("button", { name: bookingStrings.en.reserve, exact: true }).click();
+  await acceptBox(page).check(); await page.getByRole("button", { name: bookingStrings.en.reserve, exact: true }).click();
   const refusal = page.getByRole("alert").filter({ hasText: bookingStrings.en.holdLimit });
   await expect(refusal).toBeVisible();
   // #405: the refusal sits just above the action that caused it and is brought into view.
@@ -433,7 +435,7 @@ for (const refusal of ["checkout_pending", "reservation_conflict"]) {
     await page.getByLabel("First name", { exact: true }).fill("Alice");
     await page.getByLabel("Email address", { exact: true }).first().fill("guest@example.com");
     await page.getByRole("radio", { name: "Woman", exact: true }).check();
-    await page.getByRole("checkbox").check(); await page.getByRole("button", { name: bookingStrings.en.reserve, exact: true }).click();
+    await acceptBox(page).check(); await page.getByRole("button", { name: bookingStrings.en.reserve, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/reservations/${id}`));
     const original = await page.evaluate(id => sessionStorage.getItem(`amourette-reservation:${id}`), id);
     if (refusal === "reservation_conflict") state.rejectCreate = refusal;
@@ -618,7 +620,7 @@ test("the form waits in place until Checkout opens, without showing the saved-at
   let release!: () => void; const barrier = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/api/launch/checkout", async route => { if (route.request().method() === "POST") await barrier; await route.fallback(); });
   await page.getByLabel("First name", { exact: true }).fill("Alice"); await page.getByLabel("Email address", { exact: true }).first().fill("guest@example.com");
-  await page.getByRole("radio", { name: "Woman", exact: true }).check(); await page.getByRole("checkbox").check();
+  await page.getByRole("radio", { name: "Woman", exact: true }).check(); await acceptBox(page).check();
   // The button turns busy before the credentials request returns (#470): read the
   // saved attempt once Checkout has been requested, so it proves "saved first".
   const checkoutRequested = page.waitForRequest(request => request.url().endsWith("/api/launch/checkout") && request.method() === "POST");
@@ -727,7 +729,7 @@ for (const locale of ["en", "fr"] as const) test(`${locale}: the Stripe hand-off
   const frames: Frame[] = [];
   await page.exposeFunction("recordBookingFrame", (frame: Frame) => { frames.push(frame); });
   await page.getByLabel(s.name, { exact: true }).fill("Alice"); await page.getByLabel(s.email, { exact: true }).first().fill("guest@example.com");
-  await page.getByRole("radio", { name: t[locale].genders.woman, exact: true }).check(); await page.getByRole("checkbox").check();
+  await page.getByRole("radio", { name: t[locale].genders.woman, exact: true }).check(); await acceptBox(page, locale).check();
   const idle = await page.getByRole("button", { name: new RegExp(s.reserve.split("{amount}")[0]) }).evaluate(button => { const rect = button.getBoundingClientRect(); return { top: Math.round(rect.top + window.scrollY), height: Math.round(rect.height) }; });
   // A background refresh is already in flight when the guest taps, and the evening fills up with
   // the guest's own hold, so its answer would turn the form into the waitlist.
@@ -792,3 +794,31 @@ for (const locale of ["en", "fr", "es"] as const) test(`${locale}: the retained 
   await expect(page.getByRole("main")).toContainText(copy.terms);
   if (locale === "fr") await expect(page.getByRole("main")).not.toContainText(/dépôt|conservé/i);
 });
+
+// #617: the next-nights email is asked once, as an unticked optional box under the
+// booking email. Ticking it subscribes with the reservation's own source; a failed
+// subscription never blocks the reservation.
+for (const outcome of ["unticked", "subscribed", "refused"] as const) {
+  test(`the optional next-nights box: ${outcome}`, async ({ page }) => {
+    const state = await setup(page, "fr"); const s = bookingStrings.fr;
+    const userId = "00000000-0000-4000-8000-000000006170";
+    const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const token = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: userId, role: "authenticated", is_anonymous: true, exp: 4102444800 })}.signature`;
+    await page.route("**/auth/v1/signup", route => route.fulfill({ json: { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: 4102444800, refresh_token: "refresh-617",
+      user: { id: userId, aud: "authenticated", role: "authenticated", is_anonymous: true, app_metadata: {}, user_metadata: {}, created_at: now } } }));
+    const subscribes: { body: unknown; authorization?: string }[] = [];
+    await page.route("**/api/email/subscribe", route => {
+      subscribes.push({ body: route.request().postDataJSON(), authorization: route.request().headers().authorization });
+      return outcome === "refused" ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: { alreadySubscribed: false, email: "guest@example.com" } });
+    });
+    const box = page.getByRole("checkbox", { name: s.nextNights });
+    await expect(box).not.toBeChecked();
+    await page.getByLabel(s.name, { exact: true }).fill("Alice"); await page.getByLabel(s.email, { exact: true }).first().fill(" Guest@Example.com ");
+    await page.getByRole("radio", { name: t.fr.genders.woman, exact: true }).check(); await acceptBox(page, "fr").check();
+    if (outcome !== "unticked") await box.check();
+    await page.getByRole("button", { name: new RegExp(s.reserve.split("{amount}")[0]) }).click();
+    await expect(page).toHaveURL(new RegExp(`/reservations/${id}`));
+    expect(state.create).toBe(1);
+    expect(subscribes).toEqual(outcome === "unticked" ? [] : [{ body: { email: "guest@example.com", locale: "fr", source: "reservation" }, authorization: `Bearer ${token}` }]);
+  });
+}
