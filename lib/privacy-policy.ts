@@ -22,7 +22,7 @@ type PrivacyPolicy = {
 
 export const privacyPolicy: Record<Locale, PrivacyPolicy> = {
   en: {
-    updated: "Last updated: 25 November 2026",
+    updated: "Last updated: 30 November 2026",
     contents: "On this page", back: "Back to Amourette",
     sections: [
       {
@@ -144,7 +144,7 @@ export const privacyPolicy: Record<Locale, PrivacyPolicy> = {
     ],
   },
   fr: {
-    updated: "Dernière mise à jour : 25 novembre 2026",
+    updated: "Dernière mise à jour : 30 novembre 2026",
     contents: "Sur cette page", back: "Retour à Amourette",
     sections: [
       {
@@ -266,7 +266,7 @@ export const privacyPolicy: Record<Locale, PrivacyPolicy> = {
     ],
   },
   es: {
-    updated: "Última actualización: 25 de noviembre de 2026",
+    updated: "Última actualización: 30 de noviembre de 2026",
     contents: "En esta página", back: "Volver a Amourette",
     sections: [
       {

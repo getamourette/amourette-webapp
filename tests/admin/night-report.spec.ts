@@ -35,7 +35,7 @@ async function mockAdmin(page: Page, result: NightReport, wait: Promise<void> = 
     if (endpoint === "am_i_admin") data = true;
     if (endpoint === "venues") data = [{ id: venueId, name: "Le Salon", city: "Paris", timezone: "Europe/Paris", is_test_venue: true }];
     // #561: the night overview also reads the reservation-link totals.
-    if (endpoint === "admin_launch_channel_counts") data = { street: 0, instagram: 0, venue_flyer: 0, venue_story: 0, unspecified: 0 };
+    if (endpoint === "admin_launch_channel_counts") data = { street: 0, instagram: 0, venue_flyer: 0, venue_story: 0, friends: 0, luma: 0, creator: 0, groups: 0, unspecified: 0 };
     if (endpoint === "admin_launch_survey") data = { enabled: false, send_at: "2026-10-21T09:00:00Z", queued: 0, answers: 0, matched_yes: 0, matched_no: 0, talked_yes: 0, talked_no: 0, at_ease_yes: 0, at_ease_somewhat: 0, at_ease_no: 0, heard_friend: 0, heard_instagram: 0, heard_venue: 0, heard_street: 0, heard_other: 0 };
     if (endpoint === "admin_launch_landing_visible") data = true;
     if (endpoint === "admin_launch_overview") data = { now: new Date().toISOString(), event: null, allocations: 0, finance: [] };

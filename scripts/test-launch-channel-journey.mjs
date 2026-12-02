@@ -140,7 +140,7 @@ try {
   step('Checkout opened, channel recorded as absent');
 
   const counts = (await admin(db, 'select admin_launch_channel_counts($1) result', [night]))[0].result;
-  assert.deepEqual(counts, { street: 0, instagram: 1, venue_flyer: 0, venue_story: 0, unspecified: 0 });
+  assert.deepEqual(counts, { street: 0, instagram: 1, venue_flyer: 0, venue_story: 0, friends: 0, luma: 0, creator: 0, groups: 0, unspecified: 0 });
   console.log(`Founder totals (confirmed only): ${JSON.stringify(counts)}`);
   console.log('PASS channel survives the Stripe test-mode journey; unknown value stored as absent');
 } catch (error) {

@@ -350,7 +350,7 @@ async function mockAdmin(page: Page) {
     if (endpoint === "venue_nights") return reply(url.searchParams.has("venue_id") || url.searchParams.get("select")?.includes("venues!inner") ? [] : [night]);
     if (endpoint === "admin_venue_night_participant_counts") return reply([{ venue_night_id: nightId, participant_count: 18 }]);
     // #561: the night overview also reads the reservation-link totals.
-    if (endpoint === "admin_launch_channel_counts") return reply({ street: 9, instagram: 12, venue_flyer: 3, venue_story: 2, unspecified: 1 });
+    if (endpoint === "admin_launch_channel_counts") return reply({ street: 9, instagram: 12, venue_flyer: 3, venue_story: 2, friends: 5, luma: 7, creator: 4, groups: 6, unspecified: 1 });
     if (endpoint === "admin_launch_survey") return reply({ enabled: false, send_at: "2026-10-21T09:00:00Z", queued: 0, answers: 0, matched_yes: 0, matched_no: 0, talked_yes: 0, talked_no: 0, at_ease_yes: 0, at_ease_somewhat: 0, at_ease_no: 0, heard_friend: 0, heard_instagram: 0, heard_venue: 0, heard_street: 0, heard_other: 0 });
     if (endpoint === "admin_launch_landing_visible") return reply(true);
     if (endpoint === "admin_launch_overview") return reply({ now, event: launchEvent, allocations: 31, finance: [], gender_counts: { woman: 14, man: 11, nonbinary: 1, unspecified: 0 } });

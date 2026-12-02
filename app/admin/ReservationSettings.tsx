@@ -29,7 +29,7 @@ export function ReservationSettings({ overview, now, startsAt, timezone, nightId
         <p>Confirmed bookings by gender, as answered on the reservation form. Payment holds are not counted.</p>
       </div>}
       {overview.channel_counts && <div className={styles.finance} aria-label="Confirmed bookings by link">
-        {([["Street", overview.channel_counts.street], ["Instagram", overview.channel_counts.instagram], ["Venue flyer", overview.channel_counts.venue_flyer], ["Venue story", overview.channel_counts.venue_story], ["No link recorded", overview.channel_counts.unspecified]] as const).map(([label, count]) => <div key={label}><span>{label}</span><strong>{count}</strong></div>)}
+        {([["Street", overview.channel_counts.street], ["Instagram", overview.channel_counts.instagram], ["Venue flyer", overview.channel_counts.venue_flyer], ["Venue story", overview.channel_counts.venue_story], ["Friends of friends", overview.channel_counts.friends], ["Luma", overview.channel_counts.luma], ["Creators", overview.channel_counts.creator], ["Local groups", overview.channel_counts.groups], ["No link recorded", overview.channel_counts.unspecified]] as const).map(([label, count]) => <div key={label}><span>{label}</span><strong>{count}</strong></div>)}
         <p>Confirmed bookings by the reservation link the guest opened. Payment holds are not counted.</p>
       </div>}
       {overview.finance.map(total => <div key={total.currency} className={styles.finance} aria-label={`${total.currency.toUpperCase()} deposit totals`}>

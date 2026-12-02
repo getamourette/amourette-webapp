@@ -1,4 +1,4 @@
-// #561: the reservation-link channel is written once per reservation, only by the
+// #561, #627: the reservation-link channel is written once per reservation, only by the
 // service facade with the attempt's management secret, ignores unknown values and
 // reaches founders only as confirmed-booking totals.
 import assert from 'node:assert/strict';
@@ -20,10 +20,11 @@ const stored = async (a) => (await db.query('select channel from private.launch_
 const counts = async (night) => (await admin(db, 'select admin_launch_channel_counts($1) result', [night]))[0].result;
 
 try {
-  await check('URL value: only the four exact channel names are kept, anything else is absent', async () => {
-    assert.deepEqual(BOOKING_CHANNELS, ['street', 'instagram', 'venue_flyer', 'venue_story']);
+  await check('URL value: only the eight exact channel names are kept, anything else is absent', async () => {
+    assert.deepEqual(BOOKING_CHANNELS, ['street', 'instagram', 'venue_flyer', 'venue_story', 'friends', 'luma', 'creator', 'groups']);
     for (const value of BOOKING_CHANNELS) assert.equal(bookingChannel(value), value);
-    for (const value of [undefined, null, '', ' street', 'street ', 'Street', 'INSTAGRAM', 'venue-flyer', 'tiktok', 'street\u0000', ['street'], 1, {}, 'x'.repeat(10000)]) {
+    for (const value of [undefined, null, '', ' street', 'street ', 'Street', 'INSTAGRAM', 'venue-flyer', 'tiktok', 'street\u0000', ['street'], 1, {}, 'x'.repeat(10000),
+      'friend', 'Friends', 'LUMA', ' luma', 'creators', 'group', 'groups ', 'lu.ma']) {
       assert.equal(bookingChannel(value), null, JSON.stringify(value)?.slice(0, 40));
     }
   });
@@ -31,6 +32,7 @@ try {
   await check('booking body: a known channel is kept, an unknown one is dropped without refusing the booking', async () => {
     const base = { night: randomUUID(), email: 'guest@example.com', name: 'Guest', locale: 'en', policy: 'launch-v1', late_ack: true, gender: 'woman' };
     assert.equal(bookingInput({ ...base, channel: 'venue_story' }).channel, 'venue_story');
+    for (const channel of ['friends', 'luma', 'creator', 'groups']) assert.equal(bookingInput({ ...base, channel }).channel, channel);
     for (const channel of ['tiktok', '', null, 'Instagram', ['street'], 42]) assert.equal('channel' in bookingInput({ ...base, channel }), false);
     assert.equal('channel' in bookingInput(base), false);
   });
@@ -48,9 +50,18 @@ try {
     assert.equal(await stored(a), 'instagram');
   });
 
-  await check('unknown or missing value is recorded as absent, never refused', async () => {
+  await check('each of the eight channels is stored, the four #627 ones included', async () => {
     const { night } = await fixture(db, { capacity: 10 });
-    for (const value of [null, '', 'tiktok', 'Street', ' street', 'venue-flyer', 'x'.repeat(5000)]) {
+    for (const channel of BOOKING_CHANNELS) {
+      const a = attempt(night); await prepare(a);
+      assert.equal(await record(a, channel), true, channel);
+      assert.equal(await stored(a), channel);
+    }
+  });
+
+  await check('unknown or missing value is recorded as absent, never refused', async () => {
+    const { night } = await fixture(db, { capacity: 20 });
+    for (const value of [null, '', 'tiktok', 'Street', ' street', 'venue-flyer', 'x'.repeat(5000), 'Luma', 'friend', 'group', 'creators']) {
       const a = attempt(night); await prepare(a);
       assert.equal(await record(a, value), false);
       assert.equal(await stored(a), undefined);
@@ -74,14 +85,14 @@ try {
   });
 
   await check('founder totals count confirmed bookings per channel; holds and cancellations are not counted', async () => {
-    const { night } = await fixture(db, { capacity: 10 });
-    const confirmed = [['street'], ['street'], ['instagram'], ['venue_story'], [null]];
+    const { night } = await fixture(db, { capacity: 20 });
+    const confirmed = [['street'], ['street'], ['instagram'], ['venue_story'], ['friends'], ['luma'], ['luma'], ['creator'], ['groups'], [null]];
     for (const [channel] of confirmed) { const a = attempt(night); await prepare(a); if (channel) await record(a, channel); await pay(db, a); }
     const hold = attempt(night); await prepare(hold); await record(hold, 'venue_flyer');
     const gone = attempt(night); await prepare(gone); await record(gone, 'venue_flyer'); await pay(db, gone); await cancel(db, gone);
-    assert.deepEqual(await counts(night), { street: 2, instagram: 1, venue_flyer: 0, venue_story: 1, unspecified: 1 });
+    assert.deepEqual(await counts(night), { street: 2, instagram: 1, venue_flyer: 0, venue_story: 1, friends: 1, luma: 2, creator: 1, groups: 1, unspecified: 1 });
     const other = await fixture(db, { capacity: 1 });
-    assert.deepEqual(await counts(other.night), { street: 0, instagram: 0, venue_flyer: 0, venue_story: 0, unspecified: 0 });
+    assert.deepEqual(await counts(other.night), { street: 0, instagram: 0, venue_flyer: 0, venue_story: 0, friends: 0, luma: 0, creator: 0, groups: 0, unspecified: 0 });
   });
 
   await check('totals are founder-only', async () => {

@@ -742,7 +742,8 @@ The night report keeps, from the end of the night, only the aggregate counts of
 bookings and arrivals per answer (#560), never a reservation with its answer.
 
 The reservation link's channel (#561: `?via=street`, `instagram`, `venue_flyer`
-or `venue_story`) is recorded once per reservation, shown to founders only as
+or `venue_story`; #627 added `friends`, `luma`, `creator` and `groups`) is
+recorded once per reservation, shown to founders only as
 confirmed-booking totals and named in the reservation privacy section. It is
 not personal data on its own and follows the reservation record's retention; an
 unknown value is recorded as no channel and never refuses a booking

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { installLaunchSchema, asRole, service, admin, stranger, fixture, attempt, create, pay } from './launch-test-database.mjs';
-import { landingAmount, landingBookingHref, landingDate, landingPlace, landingTime } from '../lib/landing-night.ts';
+import { landingAmount, landingBookingHref, landingDate, landingHref, landingPlace, landingTime } from '../lib/landing-night.ts';
 
 const pg = new PGlite();
 const db = { query: (sql, args) => args ? pg.query(sql, args) : pg.exec(sql).then(r => r.at(-1)) };
@@ -104,10 +104,11 @@ try {
   await check('booking link relays one known channel and drops anything else', async () => {
     const night = '7f9c1e9a-3b1d-4c55-9a51-2f7d3c1b8e10';
     assert.equal(landingBookingHref(night, ''), `/events/${night}`);
-    for (const via of ['street', 'instagram', 'venue_flyer', 'venue_story']) {
+    for (const via of ['street', 'instagram', 'venue_flyer', 'venue_story', 'friends', 'luma', 'creator', 'groups']) {
       assert.equal(landingBookingHref(night, `?via=${via}`), `/events/${night}?via=${via}`);
+      assert.equal(landingHref(`?via=${via}`), `/?via=${via}`);
     }
-    for (const search of ['?via=tiktok', '?via=Instagram', '?via=', '?via=%20street', '?via=instagram&via=street', '?via=instagram&via=instagram', '?utm_source=x']) {
+    for (const search of ['?via=tiktok', '?via=Instagram', '?via=Luma', '?via=friend', '?via=group', '?via=luma&via=creator', '?via=', '?via=%20street', '?via=instagram&via=street', '?via=instagram&via=instagram', '?utm_source=x']) {
       assert.equal(landingBookingHref(night, search), `/events/${night}`, search);
     }
     assert.equal(landingBookingHref(night, '?utm_source=x&via=street'), `/events/${night}?via=street`);
