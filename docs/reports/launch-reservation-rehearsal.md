@@ -380,10 +380,35 @@ What this changes:
   conversion fee on night A's USD 10.97), so the EUR settlement currency stays.
 - Recovering a reservation from the event page is hard to find and slow: #631.
 
+### Test venue removed (2026-12-02)
+
+Step 7 of "Reservation payments go-live", run by a founder in the production
+SQL editor after night D was closed with "End night now" (#431). A read-only
+count of the rows tied to "Test paiement" was approved in the session, then
+deleted by one `DO` block that recounted first and refused to delete on any
+difference, deleted children before parents (the reservation tables use
+`on delete restrict`), and checked zero rows left, all in one transaction.
+The same block was first run on a development test venue with a forced
+rollback at the end, and its refusal on a wrong count was provoked there.
+
+| Rows | Count |
+|---|---|
+| Venue | 1 |
+| Nights, reservation settings | 4, 4 |
+| Reservations, payments, refunds, refund attempts, refund operations | 4 each |
+| Arrivals | 3 |
+| Access mail, mail events | 11, 6 |
+| Checkout work, guest credentials | 4, 4 |
+| Landing visibility | 1 |
+| Reservation audit | 30 |
+| Night configuration audits, transitions, reports, public state | 4, 12, 4, 4 |
+| Room and moderation data (presence, likes, matches, reports, cases, blocks, scans, analytics) | 0 |
+
+112 rows deleted; the count read back zero everywhere. The Stripe payments and
+refunds stay in the Dashboard as the accounting record.
+
 ### Still to run
 
 - Fund the balance with EUR 30 after night D, by 2026-12-03, and cover the
   negative balances shown (EUR -2.07, USD -1.05 on 2026-12-02)
   (`docs/production-cutover.md`, "Reservation payments go-live", step 8).
-- Remove the test venue "Test paiement", nights A to D and their rows by count,
-  founder approved (step 7). Stripe objects stay as the accounting record.
