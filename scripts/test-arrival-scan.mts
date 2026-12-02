@@ -9,9 +9,9 @@
 // alignment pattern, jsQR anchors its grid on that decoy, misreads ~40% of the modules
 // and the frame fails. The arrival token used to be random on every run, so the check
 // failed whenever CI drew such a code. The codes below are fixed, and fake (never
-// issued): a typical one held to 9 frames in 10, and the hardest one found in about
-// 1,000 random tokens, held to a floor below what it reaches, so a scanner change that
-// makes it worse fails here. Worse codes exist (CI once drew one read in 2 frames of
+// issued): both are held to 9 frames in 10, except the hardest one found in about
+// 1,000 random tokens when the image is blurred, where it reads 7 and is held to 5,
+// so a scanner change that makes it worse fails here. Worse codes exist (CI once drew one read in 2 frames of
 // 10); ZXing reads the hard code below in every frame, so a decoder change is the fix.
 import './email-render-hooks.mjs';
 import assert from 'node:assert/strict';
@@ -33,8 +33,9 @@ type Region = { sx: number; sy: number; sw: number; sh: number; width: number; h
 // 1. The email: its QR attachment and the width the guest's mail app displays it at.
 const id = randomUUID(), night = randomUUID();
 const codes = [
-  { name: 'typical code', arrival: '04f65811c9759e270865c2c8c07074064ee8cd1227a1c424163ee86a5390f801', minRead: 9 },
-  { name: 'hardest code found', arrival: 'cd96299731d6f26202c6e2f7b19aaa603e18986d8e35296830d4a2714f730376', minRead: 5 },
+  // Frames out of 10 each scenario must read, in the order of `scenarios` below.
+  { name: 'typical code', arrival: '04f65811c9759e270865c2c8c07074064ee8cd1227a1c424163ee86a5390f801', minRead: [9, 9] },
+  { name: 'hardest code found', arrival: 'cd96299731d6f26202c6e2f7b19aaa603e18986d8e35296830d4a2714f730376', minRead: [5, 9] },
 ];
 async function emailAsset(arrival: string) {
   const envelope = sealCredential({ id, management: randomBytes(32).toString('hex'), arrival, issued: Date.now() }, 'delivery');
@@ -113,7 +114,7 @@ function draw(frame: Buffer, r: Region) {
 const regions: Region[] = arrivalScanRegions(W, H);
 assert.ok(regions.length > 0 && regions.every(r => r.sx >= 0 && r.sy >= 0 && r.sx + r.sw <= W && r.sy + r.sh <= H), 'regions stay inside the frame');
 const failures: string[] = [];
-for (const [index, code] of codes.entries()) for (const scenario of scenarios) {
+for (const [index, code] of codes.entries()) for (const [scenarioIndex, scenario] of scenarios.entries()) {
   let read = 0;
   for (let seed = 1; seed <= trials; seed++) {
     const frame = await film(assets[index].content, scenario, seed);
@@ -121,8 +122,8 @@ for (const [index, code] of codes.entries()) for (const scenario of scenarios) {
     for (const value of values) assert.equal(value, code.arrival, 'the scanner reads the exact arrival token');
     if (values.length) read++;
   }
-  console.log(`${read}/${trials} frames read: ${code.name}, ${scenario.name} (needs ${code.minRead}; email QR ${emailWidth} px, ${regions.length} scan region${regions.length > 1 ? 's' : ''})`);
-  if (read < code.minRead) failures.push(`${code.name}, ${scenario.name}`);
+  console.log(`${read}/${trials} frames read: ${code.name}, ${scenario.name} (needs ${code.minRead[scenarioIndex]}; email QR ${emailWidth} px, ${regions.length} scan region${regions.length > 1 ? 's' : ''})`);
+  if (read < code.minRead[scenarioIndex]) failures.push(`${code.name}, ${scenario.name}`);
 }
 assert.deepEqual(failures, [], 'the door reads the email QR in enough frames for every code and scenario');
 
