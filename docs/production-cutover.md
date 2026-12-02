@@ -810,7 +810,10 @@ https://docs.stripe.com/get-started/account/add-funds, read 2026-11-25):
 Observed on 2026-11-25 (night C, rehearsal report): a two-day-old EUR 10
 payment was refunded in full and **succeeded in the same second**, while the
 account had nothing available (Balances total USD -0.16 afterwards, the
-incoming funds of another deposit still pending).
+incoming funds of another deposit still pending). On 2026-12-02 (night D) a
+nine-day-old EUR 10 payment was refunded at once with EUR 7.93 available and
+nothing incoming: the EUR balance went to EUR -2.07. Both observations are on
+EUR 10 and do not prove the same for a full night.
 
 Each guest's own deposit is on the account on the night, available or still
 pending, and covers that guest's refund. What is missing is only the Stripe
@@ -824,11 +827,13 @@ This holds only while the deposits stay on the account: **payouts stay
 manual** (set on 2026-11-21, confirmed by the founder on 2026-11-25). An
 automatic payout would send the deposits to the bank before their refunds.
 
-1. **Amount.** Capacity x EUR 0.69, plus a margin, plus any negative balance
-   shown on Balances. Fund in EUR: the payment of 2026-11-23 and its refund
+1. **Amount.** Capacity x about EUR 0.80 (the EUR 0.69 processing fee plus
+   about 1 % multicurrency settlement on each EUR deposit, debited from the
+   USD balance), plus a margin, plus any negative balance shown on Balances,
+   in either currency. Fund in EUR: the payment of 2026-11-23 and its refund
    stayed in EUR, with no conversion. For the first night of 2026-12-10 at the
-   planned 30 places (the bar's figure is not confirmed): 30 x 0.69 = EUR
-   20.70, so **EUR 30**. Recompute when the capacity or the deposit changes.
+   planned 30 places (the bar's figure is not confirmed): 30 x 0.80 = EUR
+   24, plus the EUR 2.07 negative balance left by night D, so **EUR 30**. Recompute when the capacity or the deposit changes.
 2. **When.** The transfer leaves the bank at least five business days before
    the night (for 2026-12-10: by Thursday 2026-12-03), so the funds are
    available even if the first top-up is delayed. In 2026, not before night

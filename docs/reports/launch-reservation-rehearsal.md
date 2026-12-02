@@ -329,22 +329,61 @@ What this changes:
   each guest's deposit covers its own refund; see
   `docs/production-cutover.md`, "Reservation payments go-live", step 8.
 
-Still open for this night: the credit line on the bank statement (5 to 10
-business days), and what the admin and the guest page show, which were not
-captured.
+Bank statement: the credit appeared on the founder's card account on Friday
+2026-11-27, two business days after the refund, labelled
+`AVOIR 25/11/26 AMOURETTE 10,00 E` (credit, refund date, statement descriptor,
+amount). Faster than the 5 to 10 business days Stripe announces. What the admin
+and the guest page showed for this night was not captured; night D covers it.
+
+### Refund larger than the available balance (2026-12-02, night D)
+
+One reservation paid EUR 10 on 2026-11-23 (Visa, card entered on Checkout) for
+night D, starting 2026-12-02 at 09:00. Arrival confirmed by a founder at 09:12
+with a **manual confirmation** in `/admin` (reservation looked up, verification
+note entered), not a QR scan: the refund path is the same. Times are Paris
+time; the Dashboard shows UTC, one hour earlier. The balance was not funded.
+
+| What | Result |
+|---|---|
+| Balances before | EUR 7.93 **available**, exactly as expected; incoming EUR 0 (nothing pending); USD -1.05; payouts manual, none scheduled |
+| Payment availability | Available before the night (the 2 December morning balance held it, nothing incoming), consistent with Stripe's "available on 28 November". The Dashboard activity list shows creation dates only, so the exact availability date was not read |
+| Refund | Created and reported as completed at **09:13:01**, one minute after the confirmation; Dashboard state "Refunded"; **not held pending** |
+| Balances after | **EUR -2.07**: Stripe let the EUR balance go negative instead of waiting for funds; USD unchanged at -1.05 |
+| Admin | "Verified, manual verification" with the note, reservation confirmed, "Refund processed. Bank credit can take several business days." |
+| Guest page | "Refunded: EUR 10.00", "arrival already confirmed", "free cancellation no longer possible"; the headline still says the place is booked: #630 |
+| Guest mail | Refund mail received |
+| Card | Stripe: "funds will be credited within 5 to 10 business days" |
+
+The USD gap found before the scan (USD -1.05 where -0.89 was expected) is two
+**"Multicurrency Settlement" fees** debited from the USD balance: USD 0.05 for
+2026-11-21 and USD 0.11 for 2026-11-23. Stripe charges them when funds are
+credited in EUR, a settlement currency other than the USD default
+(https://docs.stripe.com/payouts/multicurrency-settlement, read 2026-12-02).
+Its pricing page lists multicurrency settlement at 1 %; only the French page
+was read, the US rate is not confirmed. USD 0.11 matches 1 % of one EUR 9.31
+net deposit. Night A's USD 0.89 debit announced for 2026-11-28 did not happen;
+it is still in the USD balance.
+
+What this changes:
+
+- **Twice now, a refund larger than the available balance succeeded at once**
+  (night C with nothing available, night D with EUR 7.93 available and nothing
+  incoming), the balance going negative. Both on EUR 10. This is not proof
+  that a night of 30 refunds behaves the same while its deposits are still
+  pending; the documented behaviour (refund pending until funds are available)
+  remains the case to plan for, and the balance is still funded before a real
+  night (`docs/production-cutover.md`, "Reservation payments go-live", step 8).
+- **Each attending guest costs about EUR 0.80**: EUR 0.69 processing fee kept
+  on the refund, plus about 1 % multicurrency settlement on the deposit, taken
+  in USD. For 30 guests, about EUR 24, within the EUR 30 top-up.
+- Converting EUR deposits to USD instead would cost about the same (USD 0.11
+  conversion fee on night A's USD 10.97), so the EUR settlement currency stays.
+- Recovering a reservation from the event page is hard to find and slow: #631.
 
 ### Still to run
 
-- Night D, 2026-12-02 09:00: a payment nine days old. Its funds become
-  available around 2026-11-28 and stay on the account (payouts are manual).
-  Expected state at the scan: EUR 7.93 available on the EUR balance (Balances
-  on 2026-11-25, "available on 28 November": night D's EUR 9.31 net, night C's
-  EUR -0.69 and night B's reversed payment, EUR -0.69), no other payment
-  incoming, a refund of EUR 10. The USD line holds night A's USD -0.89, debited
-  from the bank on 2026-11-28. So night D observes **a refund larger than the
-  available balance with nothing pending**: refunded at once with the balance
-  going negative, or held pending. The balance is not funded before it.
-  Record the same observations as night C, plus the date the payment became
-  available. Then remove the test venue and its rows by count, founder
-  approved (`docs/production-cutover.md`, "Reservation payments go-live",
-  step 7).
+- Fund the balance with EUR 30 after night D, by 2026-12-03, and cover the
+  negative balances shown (EUR -2.07, USD -1.05 on 2026-12-02)
+  (`docs/production-cutover.md`, "Reservation payments go-live", step 8).
+- Remove the test venue "Test paiement", nights A to D and their rows by count,
+  founder approved (step 7). Stripe objects stay as the accounting record.
