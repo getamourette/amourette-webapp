@@ -130,6 +130,11 @@ function participantFetch(participant) {
 // --- Participants ----------------------------------------------------------
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// The app throws on a failed read at these steps; so does the runner.
+function must(result, step) {
+  if (result.error) throw Object.assign(new Error(`${step}: ${result.error.message}`), { code: result.error.code });
+  return result.data;
+}
 const jitter = (base, spread = 0.5) => base * (1 - spread + Math.random() * 2 * spread);
 
 class Participant {
@@ -143,6 +148,7 @@ class Participant {
     this.matches = new Map();
     this.stopped = false;
     this.queues = [];
+    this.roomEpoch = 0;
     this.client = createClient(env.url, env.publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { fetch: participantFetch(this) },
@@ -202,20 +208,20 @@ class Participant {
     await this.rpc('venue_by_slug', { p_slug: this.venue.slug });
     await this.rpc('record_venue_scan', { p_venue_id: this.venue.id });
     await this.rpc('venue_night_state', { p_venue_id: this.venue.id });
-    await this.client.from('profiles').select('id, first_name, photo_url, bio').eq('id', this.userId).maybeSingle();
-    await this.client.from('profile_private').select('adult_confirmed_at').eq('id', this.userId).maybeSingle();
-    const { data: history } = await this.client.from('presence').select('id, left_at, is_visible').eq('profile_id', this.userId)
-      .eq('venue_night_id', this.venue.nightId).order('checked_in_at', { ascending: false });
+    must(await this.client.from('profiles').select('id, first_name, photo_url, bio').eq('id', this.userId).maybeSingle(), 'own profile');
+    must(await this.client.from('profile_private').select('adult_confirmed_at').eq('id', this.userId).maybeSingle(), 'age confirmation');
+    const history = must(await this.client.from('presence').select('id, left_at, is_visible').eq('profile_id', this.userId)
+      .eq('venue_night_id', this.venue.nightId).order('checked_in_at', { ascending: false }), 'presence history');
     // resolveEntryCycle: an open presence resumes without a new check-in.
     if (history?.[0] && !history[0].left_at) this.presenceId = history[0].id;
     else this.presenceId = (await this.rpc('check_in', { p_venue_id: this.venue.id })).id;
-    const { data: night } = await this.client.from('venue_night_public_state').select(NIGHT_COLUMNS).eq('venue_night_id', this.venue.nightId).maybeSingle();
+    const night = must(await this.client.from('venue_night_public_state').select(NIGHT_COLUMNS).eq('venue_night_id', this.venue.nightId).maybeSingle(), 'night projection');
     this.nightRevision = night?.updated_at;
     this.nightStatus = night?.status;
     if (night?.status === 'live') {
       const [candidates] = await Promise.all([
         this.rpc('room_candidates', { p_venue_id: this.venue.id }),
-        this.client.from('likes').select('liked_id').eq('venue_id', this.venue.id).gt('expires_at', new Date().toISOString()),
+        this.client.from('likes').select('liked_id').eq('venue_id', this.venue.id).gt('expires_at', new Date().toISOString()).then(result => must(result, 'likes')),
         this.loadMatches(),
       ]);
       this.considerCandidates(candidates);
@@ -227,13 +233,25 @@ class Participant {
     return this.requests - startRequests;
   }
 
+  // A failed entry shows the room's error screen, which retries on its own
+  // with a 2 s to 30 s backoff (entryRetryDelay); the guest does not tap.
+  async enterWithRetries() {
+    for (let attempt = 0; ; attempt++) {
+      try { return { requests: await this.enter(), retries: attempt }; } catch (error) {
+        count(errors, `entry attempt: ${String(error.message).slice(0, 80)}`);
+        if (attempt >= 5 || this.stopped) throw error;
+        this.registry.entryRetries++;
+        await sleep(Math.min(30_000, 2_000 * 2 ** attempt));
+      }
+    }
+  }
+
   async loadMatches() {
-    const { data: rows } = await this.client.from('matches').select('id, profile_a, profile_b, expires_at, created_at')
-      .eq('venue_id', this.venue.id).gt('expires_at', new Date().toISOString());
-    const matches = rows ?? [];
-    await Promise.all(matches.map(match => this.client.from('profiles').select('id, first_name, photo_url, bio')
-      .eq('id', match.profile_a === this.userId ? match.profile_b : match.profile_a).maybeSingle()));
-    if (matches.length) await this.client.from('messages').select('match_id, sender_id, created_at').in('match_id', matches.map(match => match.id));
+    const matches = must(await this.client.from('matches').select('id, profile_a, profile_b, expires_at, created_at')
+      .eq('venue_id', this.venue.id).gt('expires_at', new Date().toISOString()), 'matches') ?? [];
+    await Promise.all(matches.map(async match => must(await this.client.from('profiles').select('id, first_name, photo_url, bio')
+      .eq('id', match.profile_a === this.userId ? match.profile_b : match.profile_a).maybeSingle(), 'match profile')));
+    if (matches.length) must(await this.client.from('messages').select('match_id, sender_id, created_at').in('match_id', matches.map(match => match.id)), 'messages');
     return matches;
   }
 
@@ -244,9 +262,9 @@ class Participant {
       this.rpc('room_candidates', { p_venue_id: this.venue.id }),
       this.client.from('venue_night_public_state').select('participant_count').eq('venue_id', this.venue.id).eq('venue_night_id', this.venue.nightId).maybeSingle(),
       this.loadMatches(),
-      this.client.from('likes').select('liked_id').eq('venue_id', this.venue.id).eq('liker_id', this.userId),
+      this.client.from('likes').select('liked_id').eq('venue_id', this.venue.id).eq('liker_id', this.userId).then(result => must(result, 'likes')),
       this.client.from('profiles').select('id, first_name, photo_url, bio').eq('id', this.userId).maybeSingle(),
-      this.client.from('presence').select('id,left_at,is_visible').eq('id', this.presenceId).eq('profile_id', this.userId).maybeSingle(),
+      this.client.from('presence').select('id,left_at,is_visible').eq('id', this.presenceId).eq('profile_id', this.userId).maybeSingle().then(result => must(result, 'presence')),
     ]);
     this.considerCandidates(candidates);
   }
@@ -338,13 +356,27 @@ class Participant {
   // Room subscriptions and timers (app/v/[venueSlug]/page.tsx).
   startRoom() {
     this.roomChannels = [];
+    const epoch = ++this.roomEpoch;
+    const active = () => !this.stopped && epoch === this.roomEpoch;
+    // coalesceVenueChecks (lib/venue-session.ts): one check at a time, and
+    // triggers during a check collapse into one trailing check.
+    let running = false; let pending = false;
     const loadState = async () => {
+      if (!active()) return;
+      pending = true;
+      if (running) return;
+      running = true;
+      try { while (pending && active()) { pending = false; await checkNight(); } } finally { running = false; }
+    };
+    const checkNight = async () => {
       try {
-        const { data: night } = await this.client.from('venue_night_public_state').select(NIGHT_COLUMNS)
-          .eq('venue_id', this.venue.id).eq('venue_night_id', this.venue.nightId).maybeSingle();
+        const night = must(await this.client.from('venue_night_public_state').select(NIGHT_COLUMNS)
+          .eq('venue_id', this.venue.id).eq('venue_night_id', this.venue.nightId).maybeSingle(), 'night poll');
         if (!night) return;
+        // The revision is verified only after the presence read succeeds, so a
+        // failed read is retried on the next poll, as in the app.
         if (night.updated_at !== this.nightRevision) {
-          await this.client.from('presence').select('id, left_at').eq('id', this.presenceId).eq('profile_id', this.userId).maybeSingle();
+          must(await this.client.from('presence').select('id, left_at').eq('id', this.presenceId).eq('profile_id', this.userId).maybeSingle(), 'presence check');
         }
         this.nightRevision = night.updated_at;
         if (this.nightStatus === 'waiting' && night.status === 'live') {
@@ -353,7 +385,7 @@ class Participant {
           await sleep(Math.random() * LAUNCH_SPREAD_MS);
           this.registry.launchReentries++;
           this.stopRoom();
-          await this.enter();
+          await this.enterWithRetries();
           this.startRoom();
         }
       } catch (error) { count(errors, `loadState: ${error.message.slice(0, 80)}`); }
@@ -383,6 +415,7 @@ class Participant {
       this.client.from('presence').update({ last_seen_at: new Date().toISOString() }).eq('id', this.presenceId).is('left_at', null))];
   }
   stopRoom() {
+    this.roomEpoch++;
     for (const channel of this.roomChannels ?? []) void this.client.removeChannel(channel);
     for (const timer of this.roomTimers ?? []) clearInterval(timer);
     this.roomChannels = []; this.roomTimers = [];
@@ -439,7 +472,7 @@ class Participant {
     } catch (error) { count(errors, `chat: ${error.message.slice(0, 80)}`); }
     this.inChat = false;
     if (this.stopped) return;
-    await this.enter().catch(error => count(errors, `re-entry: ${error.message.slice(0, 80)}`));
+    await this.enterWithRetries().catch(error => count(errors, `re-entry: ${error.message.slice(0, 80)}`));
     this.startRoom();
   }
 
@@ -490,7 +523,7 @@ export async function run(options, env) {
     // About the size of a phone photo after the app's own optimization.
     const photo = await sharp({ create: { width: 1080, height: 1350, channels: 3, noise: { type: 'gaussian', mean: 128, sigma: 40 } } })
       .jpeg({ quality: 70 }).toBuffer();
-    const registry = { likeSent: new Map(), messageSent: new Map(), messagesSent: 0, launchReentries: 0, channelsJoined: 0 };
+    const registry = { entryRetries: 0, likeSent: new Map(), messageSent: new Map(), messagesSent: 0, launchReentries: 0, channelsJoined: 0 };
     const participants = Array.from({ length: options.participants }, (_, index) => new Participant(index, env, venue, options, photo, registry));
 
     // Grouped arrivals: groups of one to three walk in together, uniformly
@@ -514,9 +547,9 @@ export async function run(options, env) {
         const scanMs = performance.now() - scanStarted;
         await participant.onboard();
         const entryStarted = performance.now();
-        const entryRequests = await participant.enter();
+        const { requests: entryRequests, retries } = await participant.enterWithRetries();
         participant.startRoom();
-        arrivals.push({ scanMs, submitMs: participant.submitMs, entryMs: performance.now() - entryStarted, requestsToRoom: participant.requests, entryRequests });
+        arrivals.push({ scanMs, submitMs: participant.submitMs, entryMs: performance.now() - entryStarted, requestsToRoom: participant.requests, entryRequests, retries });
         return 'entered';
       } catch (error) {
         count(errors, `arrival: ${String(error.message).slice(0, 100)}`);
@@ -559,6 +592,7 @@ export async function run(options, env) {
         entryMs: summarize(arrivals.map(a => a.entryMs)),
         requestsFromScanToRoom: summarize(arrivals.map(a => a.requestsToRoom)),
         entryRequests: summarize(arrivals.map(a => a.entryRequests)),
+        enteredAfterRetry: arrivals.filter(a => a.retries > 0).length,
       },
       latency: Object.fromEntries([...samples.entries()].sort().map(([label, entry]) => [label, { ...summarize(entry.ms), status: Object.fromEntries(entry.status) }])),
       realtime: {
@@ -568,7 +602,7 @@ export async function run(options, env) {
         matchDeliveryMs: summarize(deliveries.match),
         messageDeliveryMs: summarize(deliveries.message),
       },
-      social: { matches: matchCount, messagesSent: registry.messagesSent, launchReentries: registry.launchReentries },
+      social: { matches: matchCount, messagesSent: registry.messagesSent, launchReentries: registry.launchReentries, entryRetries: registry.entryRetries },
       readRoomByReason: Object.fromEntries(readRoomReasons),
       errors: Object.fromEntries([...errors.entries()].sort((a, b) => b[1] - a[1]).slice(0, 30)),
     };
