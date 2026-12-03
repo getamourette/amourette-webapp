@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { installLaunchSchema, admin, service, asRole, fixture, attempt, create, pay, cancel, scalar, founder, stranger } from './launch-test-database.mjs';
+import { installLaunchSchema, admin, service, asRole, fixture, attempt, create, pay, cancel, get, scalar, founder, stranger } from './launch-test-database.mjs';
+import { parseReservation, reservationHeadline } from '../lib/booking.ts';
 import { isArrivalCode, readStaffArrival, readArrivalSearch, readArrivalSummary, arrivalLookupOutcome, arrivalOtherNightText,
   nearestOtherNights, otherNightLookupLimit, arrivalVerdict, arrivalRefusalVerdict } from '../lib/launch-arrivals.ts';
 
@@ -133,6 +134,21 @@ try {
     const b=await paid(); await time(b); await inspect(b); await cancel(db,b);
     assert.equal((await inspect(b)).availability,'cancelled'); await assert.rejects(confirm(b),/unavailable/);
     assert.equal((await summary(b)).cancelled_count,1);
+  });
+  await check('the guest page headline follows the arrival the door recorded (#630)', async () => {
+    const a=await paid(); await time(a);
+    const read = async () => parseReservation(await get(db,a));
+    assert.equal(reservationHeadline(await read(),'open'),'confirmed');
+    assert.equal(reservationHeadline(await read(),'ended'),'ended');
+    const verified=await confirm(a); const arrived=await read();
+    assert.equal(arrived.arrival,'verified'); assert.ok(arrived.verified_at); assert.ok(arrived.refund_state);
+    for (const status of ['open','closed','ended']) assert.equal(reservationHeadline(arrived,status),'arrived');
+    await correct(a,verified.revision,false); const undone=await read();
+    assert.notEqual(undone.arrival,'verified'); assert.equal(undone.verified_at,null);
+    assert.equal(reservationHeadline(undone,'open'),'confirmed');
+    // The browser refuses an arrival the server could not have sent.
+    for (const bad of [{arrival:'arrived'},{arrival:'verified',verified_at:null},{arrival:null,verified_at:arrived.verified_at},{arrival:undefined},{verified_at:'soon'}])
+      assert.throws(()=>parseReservation({...arrived,...bad}));
   });
   await check('undo keeps refund exactly intact, records prior evidence and prevents stale scan/correction replay', async () => {
     const a=await paid(); await time(a); const verified=await confirm(a);

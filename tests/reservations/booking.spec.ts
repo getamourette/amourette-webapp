@@ -22,7 +22,7 @@ async function setup(page: Page, locale: Locale = "en", query = "") {
   const event = { night_id: night, venue_name: "Le Salon", city: "Paris", address: "12 rue de la Rencontre", timezone: "Europe/Paris", now,
     opens_at: "2026-10-12T12:00:00Z", closes_at: "2026-10-20T17:30:00Z", starts_at: "2026-10-20T18:00:00Z", ends_at: "2026-10-20T22:00:00Z", cancellation_deadline: "2026-10-18T18:00:00Z",
     amount_minor: 1000, currency: "eur", policy_version: "launch-v1", available: 1, status: "open", walk_ins_possible: false, registration_open: true };
-  const reservation = { id, night_id: night, email: "guest@example.com", first_name: "Alice", locale, state: "holding", payment_state: "pending", hold_until: "2026-10-13T12:30:00Z", starts_at: event.starts_at, ends_at: event.ends_at, cancellation_deadline: event.cancellation_deadline, amount_minor: 1000, currency: "eur", refund_state: null as string | null, cancellation_refundable: null as boolean | null };
+  const reservation = { id, night_id: night, email: "guest@example.com", first_name: "Alice", locale, state: "holding", payment_state: "pending", hold_until: "2026-10-13T12:30:00Z", starts_at: event.starts_at, ends_at: event.ends_at, cancellation_deadline: event.cancellation_deadline, amount_minor: 1000, currency: "eur", refund_state: null as string | null, cancellation_refundable: null as boolean | null, arrival: null as string | null, verified_at: null as string | null };
   const png = `data:image/png;base64,${(await renderLaunchQr("a".repeat(64))).toString("base64")}`;
   const state = { event, reservation, create: 0, createInputs: [] as unknown[], qr: 0, recovery: 0, exchange: 0, waitlist: 0, cancelLate: false, cancelUnknown: false, cancelLost: false, cancelCount: 0, cancelInputs: [] as unknown[], cancelPreviews: 0, failCreate: false, rejectCreate: "", statusMissing: false, eventReadStatus: 0, eventReads: 0, statusRefused: false, qrUnavailable: true, failWaitlist: false, invalidAccess: false, failExchange: false, supersededExchange: false, invalidExchange: false };
   if (process.env.E2E_BASE_URL && process.env.E2E_VERCEL_BYPASS) {
@@ -62,7 +62,7 @@ async function setup(page: Page, locale: Locale = "en", query = "") {
     }
     if (path.endsWith("/arrival-qr")) {
       state.qr++;
-      return state.qrUnavailable ? reply({ error: "arrival_unavailable" }, 409) : reply({ reservation_id: id, night_id: night, starts_at: event.starts_at, ends_at: event.ends_at, timezone: event.timezone, verified_at: null, png_data_url: png });
+      return state.qrUnavailable ? reply({ error: "arrival_unavailable" }, 409) : reply({ reservation_id: id, night_id: night, starts_at: event.starts_at, ends_at: event.ends_at, timezone: event.timezone, verified_at: reservation.verified_at, png_data_url: png });
     }
     if (path.endsWith("/access")) {
       if (body.action === "request") { state.recovery++; return reply({ accepted: true }, 202); }
@@ -706,6 +706,29 @@ for (const [name, patch, title, text] of [
   const status = page.getByRole("status").filter({ hasText: text });
   await expect(status).toHaveCount(1); await expect(status).toContainText(title.replace("{amount}", "€10.00")); await expect(status).toBeInViewport();
   expect((await status.boundingBox())!.y).toBeLessThan((await page.locator("dl").boundingBox())!.y);
+});
+
+// #630: seen on production rehearsal night D. The refund badge and "arrival already confirmed"
+// were on screen while the headline still said the place was reserved.
+const arrived = { state: "confirmed", payment_state: "paid", arrival: "verified", verified_at: "2026-10-20T19:00:00Z" };
+for (const locale of ["en", "fr"] as const) for (const [name, patch, eventStatus, headline] of [
+  ["an arrival with its refund processed", { ...arrived, refund_state: "succeeded" }, "open", "arrived"],
+  ["an arrival with its refund pending", { ...arrived, refund_state: "queued" }, "open", "arrived"],
+  ["an arrival before its refund is queued", { ...arrived, refund_state: null }, "open", "arrived"],
+  ["an arrival read after the evening", { ...arrived, refund_state: "succeeded" }, "ended", "arrived"],
+  ["an undone arrival", { state: "confirmed", payment_state: "paid", arrival: "no_show", verified_at: null }, "open", "confirmed"],
+  ["a paid place whose evening ended without an arrival", { state: "confirmed", payment_state: "paid" }, "ended", "ended"],
+] as const) test(`${locale}: the headline states ${name}`, async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await setup(page, locale); Object.assign(state.reservation, patch); state.event.status = eventStatus; state.qrUnavailable = false;
+  await page.evaluate(({ id, access }) => sessionStorage.setItem(`amourette-reservation:${id}`, JSON.stringify({ id, access, expires: Date.now() + 7 * 86400000 })), { id, access });
+  await page.goto(`/reservations/${id}`);
+  const s = bookingStrings[locale];
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(s[headline]);
+  // The evening's end is said once, by the headline when it carries it.
+  await expect(page.getByText(s.ended, { exact: true })).toHaveCount(eventStatus === "ended" ? 1 : 0);
+  if (patch.state === "confirmed" && "refund_state" in patch && patch.refund_state === "succeeded") await expect(page.getByRole("status").filter({ hasText: s.refundDone })).toBeVisible();
+  await page.screenshot({ path: info.outputPath(`headline-${locale}.png`), fullPage: true });
 });
 
 // #438: seen on a phone as a flash before Stripe Checkout. Every DOM change between the tap and
