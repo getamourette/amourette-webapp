@@ -207,13 +207,42 @@ test("full event waitlist is free, deduplicated by server, and handles released 
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(bookingStrings.en.waitlistChanged); await expect(page.getByRole("button", { name: bookingStrings.en.reserve, exact: true })).toBeVisible();
 });
 test("recovery does not confirm ownership and a visible email link opens the reservation by itself", async ({ page }) => {
-  const state = await setup(page); await page.locator("summary").filter({ hasText: bookingStrings.en.recover }).click();
-  await page.locator("details").getByLabel("Email address", { exact: true }).fill("unknown@example.com");
+  const state = await setup(page);
+  // #631: the entry sits right under the evening, on the first screen, and opens the form at the end of the page.
+  const entry = page.getByRole("link", { name: bookingStrings.en.recover, exact: true });
+  await expect(entry).toBeInViewport(); await expect(page.getByText(bookingStrings.en.recoverLead)).toBeInViewport();
+  await entry.click();
+  const field = page.locator("details").getByLabel("Email address", { exact: true });
+  await expect(field).toBeFocused(); await expect(field).toBeInViewport();
+  await field.fill("unknown@example.com");
   await page.getByRole("button", { name: bookingStrings.en.recover, exact: true }).click();
   await expect(page.getByRole("status")).toHaveText(bookingStrings.en.recoverySent); expect(state.recovery).toBe(1);
+  // #631: the exchanged link opens the reservation in place, without a server render of its route.
+  const routeReads: string[] = [];
+  page.on("request", request => { if (new URL(request.url()).pathname === `/reservations/${id}`) routeReads.push(request.url()); });
   await page.goto(`/reservations/access#${id}.${"a".repeat(64)}`);
   await expect(page).toHaveURL(new RegExp(`/reservations/${id}$`)); expect(state.exchange).toBe(1);
   await expect(page.getByText(bookingStrings.en.holding, { exact: true })).toBeVisible();
+  expect(routeReads).toEqual([]);
+  // Leaving for the evening and coming back shows the reservation again, not the email-link page.
+  await page.getByRole("button", { name: bookingStrings.en.newBooking }).click(); await expect(page).toHaveURL(new RegExp(`/events/${night}$`));
+  await page.goBack(); await expect(page).toHaveURL(new RegExp(`/reservations/${id}$`));
+  await expect(page.getByText(bookingStrings.en.holding, { exact: true })).toBeVisible();
+  await expect(page.getByText(bookingStrings.en.accessReopen)).toHaveCount(0); expect(state.exchange).toBe(1);
+});
+// #631: opened in place, the reservation keeps the guest's language from its first render.
+test("a French email link never shows the reservation page in English while it opens", async ({ page }) => {
+  await setup(page, "fr");
+  await page.addInitScript(() => {
+    const seen: string[] = []; Object.assign(window, { seenTexts: seen });
+    new MutationObserver(() => { for (const node of document.querySelectorAll("main h1, main [role=status]")) seen.push(node.textContent ?? ""); })
+      .observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await page.goto(`/reservations/access#${id}.${"a".repeat(64)}`);
+  await expect(page.getByText(bookingStrings.fr.holding, { exact: true })).toBeVisible();
+  const seen = await page.evaluate(() => (window as unknown as { seenTexts: string[] }).seenTexts);
+  expect(seen).toContain(bookingStrings.fr.holding);
+  for (const english of [bookingStrings.en.reservation, bookingStrings.en.loading, bookingStrings.en.holding]) expect(seen).not.toContain(english);
 });
 // #405: the automatic exchange must not hand the credential rotation to a prefetcher,
 // and the button remains when the automatic attempt fails.
@@ -447,6 +476,8 @@ for (const refusal of ["checkout_pending", "reservation_conflict"]) {
     await page.getByRole("button", { name: bookingStrings.en.newBooking }).click();
     await expect(page.getByRole("link", { name: bookingStrings.en.saved })).toBeVisible();
     await expect(page.getByRole("button", { name: bookingStrings.en.reserve, exact: true })).toHaveCount(0);
+    // #631: next to a saved attempt, the entry under the evening is not offered; the form at the end stays.
+    await expect(page.getByText(bookingStrings.en.recoverLead)).toHaveCount(0);
   });
 }
 

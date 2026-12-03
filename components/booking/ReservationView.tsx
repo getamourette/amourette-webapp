@@ -17,8 +17,10 @@ import { cancellationStrings } from "@/lib/cancellation-strings";
 import { RecoveryForm } from "./RecoveryForm";
 import styles from "./booking.module.css";
 
-export function ReservationView({ id }: { id: string }) {
-  const router = useRouter(); const [locale, setLocale] = useState<Locale>("en"); const s = bookingStrings[locale];
+// #631: opened in place from an email link, it starts in the language that page already read;
+// otherwise the server paints French, the launch audience's language, as on the event page (#603).
+export function ReservationView({ id, initialLocale = "fr" }: { id: string; initialLocale?: Locale }) {
+  const router = useRouter(); const [locale, setLocale] = useState<Locale>(initialLocale); const s = bookingStrings[locale];
   const [saved, setSaved] = useState<StoredBooking | null>(null); const [reservation, setReservation] = useState<Reservation | null>(null);
   const [event, setEvent] = useState<BookingEvent | null>(null); const [eventError, setEventError] = useState(false); const [qr, setQr] = useState<LaunchArrivalQr | null>(null);
   const [qrError, setQrError] = useState(false); const [error, setError] = useState(""); const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false);
