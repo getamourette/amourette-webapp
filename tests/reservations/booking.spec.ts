@@ -728,7 +728,7 @@ for (const locale of ["en", "fr"] as const) for (const [name, patch, eventStatus
   // The evening's end is said once, by the headline when it carries it.
   await expect(page.getByText(s.ended, { exact: true })).toHaveCount(eventStatus === "ended" ? 1 : 0);
   if (patch.state === "confirmed" && "refund_state" in patch && patch.refund_state === "succeeded") await expect(page.getByRole("status").filter({ hasText: s.refundDone })).toBeVisible();
-  await page.screenshot({ path: info.outputPath(`headline-${locale}.png`), fullPage: true });
+  await page.screenshot({ path: info.outputPath(`headline-${locale}.png`) });
 });
 
 // #438: seen on a phone as a flash before Stripe Checkout. Every DOM change between the tap and
