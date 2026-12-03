@@ -17,16 +17,17 @@
 
 **Yes.** 25 guests arriving three times faster than on the night, all from
 one address, with the production Auth limits applied per address and the
-database held to half a CPU: 25 of 25 got into the room in each of four runs,
-with no request error and no 429. In the reference run (run 4), entering the
-room took under 0.4 s, 99 % of requests answered within 1.8 s and messages
-reached the other phone within 0.6 s.
+database held to half a CPU: 25 of 25 got into the room in each of five runs,
+with no request error and no 429. In the reference run (run 5), entering the
+room took under 0.3 s for 95 % of guests, 99 % of requests answered within
+1.2 s, and matches and messages reached the other phone within 1 s (p95).
 
-**The margin is real but not wide.** At 25 the database averaged 7 % of a CPU
-yet touched its half-CPU cap during arrival bursts, and one match of nine took
-4.6 s to reach the other phone. At 50 it breaks: 6 of 50 guests did not get
-in, requests queued until the database connection pool timed out, and likes
-deadlocked. What breaks first is the database (CPU during bursts, and one row
+**The margin is real but not wide.** At 25 the database averaged 6 to 7 % of
+a CPU but its arrival bursts reached 28 to 41 % against a cap of 50 %, and in
+one run of five a match took 4.6 s to reach the other phone. At 50 it degrades:
+entries took up to 17 s (p95) and up to 46 s, requests queued until the
+database connection pool timed out, likes and check-ins deadlocked, and 1 to 6
+of 50 guests did not get in depending on the run. What breaks first is the database (CPU during bursts, and one row
 every interaction of the night waits on), not a Supabase plan limit.
 
 ## What the runner plays
@@ -69,33 +70,38 @@ Profiles alternate woman and man, each interested in the other.
 
 ## Results
 
-Four workflow runs on 2026-12-03: 47004896631, 47009399335, 47013926037 and
-47021432194. **Run 4 is the reference**: the review of this pull request found
-that runs 1 to 3 sent the participant revision reads without the app's
-coalescing (more concurrent reads than a phone) and left out part of the chat
-refresh (fewer reads than a phone). Run 4 plays both like the app; it came out
-heavier overall. Runs 1 to 3 are kept as a reproducibility check.
+Five workflow runs on 2026-12-03: 47004896631, 47009399335, 47013926037,
+47021432194 and 47028773202. **Run 5 is the reference**, played by the final
+runner. The review of this pull request found, in two rounds, that runs 1 to 3
+sent the participant revision reads without the app's coalescing and left out
+part of the chat refresh, and that run 4 still let night checks overlap (the
+app runs one at a time) and did not retry a failed entry the way the room's
+error screen does. Runs 1 to 4 are kept as a reproducibility check: their
+25-guest results agree with run 5.
 
 The database is capped at half a CPU in every pass (the attempt to lift the cap
 in run 2 did not take effect: the database still peaked at the cap). Auth
 per-address limits were off in run 1 (see "Sign-in refused") and on in the
 others; 25 or 50 sign-ins never approach them.
 
-| | 25 guests, run 4 | 25 guests, runs 1-3 | 50 guests, run 4 | 50 guests, runs 1-3 |
+| | 25 guests, run 5 | 25 guests, runs 1-4 | 50 guests, run 5 | 50 guests, runs 1-4 |
 | --- | --- | --- | --- | --- |
-| Guests in the room | 25 | 25, 25, 25 | 44 | 48, 50, 49 |
-| Request errors | 0 | 0 | 2.0 % (pool timeouts, deadlocks) | 0.06 to 0.42 % |
+| Guests in the room | 25 | 25, 25, 25, 25 | 49 (5 after an automatic retry) | 48, 50, 49, 44 |
+| Request errors | 0 | 0 | 0.67 % (pool timeouts, deadlocks) | 0.06 to 2.0 % |
 | Auth 429 | 0 | 0 | 0 | 0 |
-| All requests p50 / p95 / p99 | 14 / 1,057 / 1,764 ms | 7 / 405 / 892 ms (run 3) | 306 / 5,994 / 10,003 ms | 80 / 2,702 / 5,570 ms (run 3) |
-| Room entry after onboarding, p95 | 256 ms | 71 to 201 ms | 24.5 s | 6.1 to 13.5 s |
-| Photo publication (`/api/profile-photo`), p95 | 1.7 s | 0.7 to 1.2 s | 8.9 s | 4.1 to 5.0 s |
-| Match reaching the other phone, p95 | 4.6 s (9 matches; median 0.24 s) | 0.8 to 1.6 s | 11.2 s | 5.0 to 10.3 s |
-| Message reaching the other phone, p95 | 0.52 s | 0.47 to 0.52 s | 2.0 s | 3.9 to 9.9 s |
-| Likes refused | 0 of 97 | 0 | 44 of 326 | 11 to 43 of about 350 |
-| Database CPU during arrivals, mean / p95 (cap 50 %) | 7 / 36 % | 4 to 5 / 9 to 21 % | 28 / 51 % | 15 to 19 / 50 % |
-| Share of arrival time at the cap | 3 % | 0 to 3 % | 46 % | about 20 % |
-| Requests per second after the arrivals | 8.2 | 7.5 to 8.9 | 12.5 | 14.1 to 14.7 |
-| Runner load before the pass (1 min) | 1.07 | 0.89 to 1.06 | 0.37 | 0.01 to 0.16 |
+| All requests p50 / p95 / p99 | 9 / 550 / 1,184 ms | 7 to 14 / 405 to 1,057 / 892 to 1,764 ms (runs 3, 4) | 97 / 3,592 / 7,105 ms | 80 to 306 / 2,702 to 5,994 / 5,570 to 10,003 ms (runs 3, 4) |
+| Room entry after onboarding, p95 | 259 ms | 71 to 256 ms | 17.4 s (max 46 s) | 6.1 to 24.5 s |
+| Photo publication (`/api/profile-photo`), p95 | 0.85 s | 0.7 to 1.7 s | 3.8 s (one refused, 400) | 4.1 to 8.9 s |
+| Match reaching the other phone, p95 | 0.45 s (13 matches) | 0.8 to 4.6 s | 5.9 s | 5.0 to 11.2 s |
+| Message reaching the other phone, p95 | 0.95 s (78 messages) | 0.47 to 0.52 s | 5.4 s | 2.0 to 9.9 s |
+| Likes refused | 0 of 101 | 0 | 35 of 339 | 11 to 44 of 326 to 350 |
+| Database CPU during arrivals, mean / p95 (cap 50 %) | 6 / 28 % | 4 to 7 / 9 to 41 % | 19 / 50 % | 15 to 28 / 50 to 51 % |
+| Share of arrival samples at the cap | 0 % | 0 to 3 % | 24 % | 20 to 46 % |
+| Requests per second after the arrivals | 7.7 | 7.5 to 8.9 | 14.3 | 12.5 to 14.7 |
+| Runner load before the pass (1 min) | 1.33 | 0.89 to 1.07 | 0.43 | 0.01 to 0.37 |
+
+CPU figures are `docker stats` samples of the database container (one every
+4 to 5 s) over the first 600 s of each pass; "at the cap" means 48 % or more.
 
 Cost of one guest, the same in every run:
 
@@ -120,11 +126,12 @@ Cost of one guest, the same in every run:
 **The database, in two ways.**
 
 1. **CPU during arrival bursts.** At 25 guests the capped database averaged
-   5 to 7 % of a CPU and touched the cap for a few seconds per pass (3 % of
-   the arrival samples). At 50 it sat at the cap a fifth to a half of the
+   5 to 7 % of a CPU and touched the cap for at most a few seconds per pass
+   (0 to 3 % of the arrival samples). At 50 it sat at the cap a fifth to a half of the
    arrival time, every read queued behind the others (entries of 6 to 25 s,
-   matches arriving after 5 to 11 s), and in run 4 PostgREST requests waited
-   so long for a database connection that 249 of them timed out (504; the
+   matches arriving after 5 to 11 s), and PostgREST requests waited so long
+   for a database connection that some timed out (504: 249 in run 4, at least 34
+   in run 5; the
    local PostgREST pool, whose size on the hosted project is not known here). The statements that cost the most database time,
    in this order in every pass of runs 1 to 3: the 5 s night poll on
    `venue_night_public_state` (16 ms of database time each at 25, 88 ms at 50), the profile
@@ -136,11 +143,12 @@ Cost of one guest, the same in every run:
    called by the statistics trigger `guard_stats_interaction`), so all the
    interactions of a night run one after the other, and a like that already
    holds other locks can deadlock with another. 19 of the 20 deadlocks logged
-   in run 3, and again 19 of 20 in run 4, waited on that row; the twentieth was a `check_in` waiting on the
-   like eligibility lock held by a like. At 25 no deadlock occurred in four runs; at 50
-   it produced the refused likes, nine messages refused by the statement
-   timeout in run 3 (the chat marks them failed and offers a retry) and up to 4
-   failed check-ins (run 4).
+   in run 3, 19 of 20 in run 4 and 18 of the 20 logged in run 5, waited on that row; the
+   others were `check_in` waiting on the like eligibility lock held by a like.
+   At 25 no deadlock occurred in five runs; at 50 it produced the refused
+   likes, nine messages refused by the statement timeout in run 3 (the chat
+   marks them failed and offers a retry) and 4 to 5 failed check-ins (runs 4
+   and 5; in run 5 the room's automatic retry let those guests in).
 
 Neither is fixed by a larger Supabase plan with certainty: the CPU part would
 gain from a larger compute, the single-row part would not.
@@ -156,7 +164,7 @@ now recreates the local Auth container with `GOTRUE_RATE_LIMIT_HEADER` set to
 the header the local gateway fills.
 
 - Exactly 300 sign-ins were accepted from a full budget, then Auth answered 429
-  (twice, runs 2 and 3). The budget is a bucket of 300 refilled at the hourly
+  (four times, runs 2 to 5). The budget is a bucket of 300 refilled at the hourly
   rate: after it is spent, one new guest gets in every 12 s (every 2 minutes at
   the default of 30).
 - The guest scanning the QR then sees the room's load error screen: "Couldn't
@@ -218,7 +226,7 @@ and below ("Founder checks").
 ## Recommendation for 2026-12-10
 
 **Keep the Free plan for the 10th and change no setting.** 25 guests passed
-four times out of four on a stand-in for Nano, with the arrival rate tripled,
+five times out of five on a stand-in for Nano, with the arrival rate tripled,
 and the real night spreads the same arrivals over three times as long.
 
 - **Before the night**, read the values in "Founder checks" below. Two of them
