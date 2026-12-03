@@ -142,6 +142,7 @@ class Participant {
     this.likes = new Set();
     this.matches = new Map();
     this.stopped = false;
+    this.queues = [];
     this.client = createClient(env.url, env.publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { fetch: participantFetch(this) },
@@ -290,18 +291,48 @@ class Participant {
 
   // Private participant channel and the 30 s revision poll (components/PhotoSync.tsx).
   startParticipantSync() {
-    const check = async (forced) => {
+    // Signals mark the read forced and go through one serial, coalescing
+    // queue (createParticipantRefresh); the 30 s poll only starts an idle read.
+    let forced = true;
+    const revisions = this.queue(async () => {
+      const wasForced = forced; forced = false;
       try {
         const revision = await this.rpc('my_participant_revision', {});
-        if (forced || revision !== this.knownRevision) this.requestReadRoom(forced ? 'participant-signal' : 'revision-poll');
+        if (wasForced || revision !== this.knownRevision) this.invalidate(wasForced ? 'participant-signal' : 'revision-poll');
         this.knownRevision = revision;
-      } catch (error) { count(errors, `my_participant_revision: ${error.message.slice(0, 80)}`); }
-    };
-    void check(true);
+      } catch (error) { forced ||= wasForced; count(errors, `my_participant_revision: ${error.message.slice(0, 80)}`); }
+    });
+    revisions.request(true);
     const channel = this.client.channel(`participant:${this.userId}`, { config: { private: true } })
-      .on('broadcast', { event: 'state_changed' }, () => { count(events, 'participant broadcast'); void check(true); });
+      .on('broadcast', { event: 'state_changed' }, () => { count(events, 'participant broadcast'); forced = true; revisions.request(); });
     this.subscribe(channel, 'participant');
-    this.every(REVISION_POLL_MS, () => check(false));
+    this.every(REVISION_POLL_MS, () => revisions.poll());
+  }
+
+  // A participant invalidation rereads the room, or the chat while one is open.
+  invalidate(reason) {
+    if (this.inChat) this.chatRefresh?.request();
+    else this.requestReadRoom(reason);
+  }
+
+  // One read at a time; requests during a read coalesce into one trailing read.
+  queue(run) {
+    let running = false; let pending = false; let timer = null;
+    const go = async () => {
+      timer = null;
+      if (this.stopped || running) return;
+      running = true; pending = false;
+      try { await run(); } catch (error) { count(errors, `queue: ${error.message.slice(0, 80)}`); }
+      running = false;
+      if (pending && !this.stopped) timer = setTimeout(go, COALESCE_MS);
+    };
+    const queue = {
+      request(immediate = false) { pending = true; if (!running && !timer) timer = setTimeout(go, immediate ? 0 : COALESCE_MS); },
+      poll() { if (!running && !timer) queue.request(); },
+      stop() { clearTimeout(timer); timer = null; pending = false; },
+    };
+    this.queues.push(queue);
+    return queue;
   }
 
   // Room subscriptions and timers (app/v/[venueSlug]/page.tsx).
@@ -374,8 +405,15 @@ class Participant {
         this.client.from('messages').select('id, match_id, sender_id, body, created_at').eq('match_id', matchId).order('created_at').order('id'),
         this.rpc('match_presence_state', { p_match_id: matchId }),
       ]);
+      // Chat presence refresh: partner state then match presence, coalesced,
+      // on load, night updates, participant invalidations and a 15 s poll.
+      this.chatRefresh = this.queue(async () => {
+        const partner = await this.rpc('chat_partner_state', { p_match_id: matchId });
+        if (Array.isArray(partner) ? partner.length : partner) await this.rpc('match_presence_state', { p_match_id: matchId });
+      });
+      this.chatRefresh.request();
       const presence = this.client.channel(`chat-presence-${matchId}-${randomUUID()}`)
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'venue_night_public_state', filter: `venue_id=eq.${this.venue.id}` }, () => count(events, 'chat night update'));
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'venue_night_public_state', filter: `venue_id=eq.${this.venue.id}` }, () => { count(events, 'chat night update'); this.chatRefresh?.request(); });
       const messages = this.client.channel(`messages-${matchId}-${randomUUID()}`)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `match_id=eq.${matchId}` }, payload => {
           count(events, 'chat message');
@@ -383,7 +421,7 @@ class Participant {
           if (sent && payload.new.sender_id !== this.userId) deliveries.message.push(performance.now() - sent);
         });
       const chatChannels = [this.subscribe(presence, 'chat-presence'), this.subscribe(messages, 'chat-messages')];
-      const poll = this.every(CHAT_POLL_MS, () => this.rpc('chat_partner_state', { p_match_id: matchId }).catch(() => {}));
+      const poll = this.every(CHAT_POLL_MS, () => this.chatRefresh?.poll());
       await this.rpc('record_chat_started', { p_match_id: matchId }).catch(() => {});
       await sleep(initiator ? 3_000 : 6_000);
       for (let i = 0; i < 3 && !this.stopped; i++) {
@@ -396,6 +434,7 @@ class Participant {
       }
       await sleep(5_000);
       clearInterval(poll);
+      this.chatRefresh.stop(); this.chatRefresh = null;
       for (const channel of chatChannels) void this.client.removeChannel(channel);
     } catch (error) { count(errors, `chat: ${error.message.slice(0, 80)}`); }
     this.inChat = false;
@@ -420,6 +459,7 @@ class Participant {
     this.stopped = true;
     for (const id of this.timers) { clearInterval(id); clearTimeout(id); }
     clearTimeout(this.roomTimer);
+    for (const queue of this.queues) queue.stop();
     await this.client.removeAllChannels().catch(() => {});
   }
 }

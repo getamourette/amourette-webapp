@@ -149,12 +149,12 @@ the header the local gateway fills.
   (twice, runs 2 and 3). The budget is a bucket of 300 refilled at the hourly
   rate: after it is spent, one new guest gets in every 12 s (every 2 minutes at
   the default of 30).
-- The guest scanning the QR then sees **"Impossible de charger la soirée. La
-  connexion a échoué. Amourette réessaie tout seul dans un instant."** with a
-  Réessayer button (English: "Couldn't load this page. The connection failed.
-  Amourette tries again on its own in a moment."). Not a blank screen: the page
-  retried on its own (2 to 3 refusals), got the next refilled place, and
-  reached the first onboarding step without any tap, in French and in English.
+- The guest scanning the QR then sees the room's load error screen: "Couldn't
+  load this page. The connection failed. Amourette tries again on its own in a
+  moment." with a Try again button (the French rendering is in the captures).
+  Not a blank screen: the page retried on its own (2 to 3 refusals), got the
+  next refilled place, and reached the first onboarding step without any tap,
+  in French and in English.
 - What the screen does not say: that the problem is not the guest's
   connection, or that mobile data would get through. At 300 per hour a
   first-night crowd of 25 never sees it.
