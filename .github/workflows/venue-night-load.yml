@@ -73,6 +73,29 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
           } >> "$GITHUB_ENV"
+      # Supabase Auth applies its per-address limits only when it is told which
+      # header carries the client address; the hosted platform sets one, the
+      # CLI does not, so locally every limit is silently off. Recreate the Auth
+      # container with the header Kong fills (X-Forwarded-For), same image,
+      # settings and network, so the production limits really apply.
+      - name: Turn on per-address Auth rate limits
+        run: |
+          set -euo pipefail
+          AUTH=supabase_auth_amourette-ci
+          docker inspect "$AUTH" > "$RUNNER_TEMP/auth.json"
+          jq -r '.[0].Config.Env[]' "$RUNNER_TEMP/auth.json" | grep -v '^GOTRUE_RATE_LIMIT_HEADER=' > "$RUNNER_TEMP/auth.env"
+          echo 'GOTRUE_RATE_LIMIT_HEADER=X-Forwarded-For' >> "$RUNNER_TEMP/auth.env"
+          grep -E '^(GOTRUE_RATE_LIMIT|API_VERSION|GOTRUE_VERSION)' "$RUNNER_TEMP/auth.env" || true
+          IMAGE=$(jq -r '.[0].Config.Image' "$RUNNER_TEMP/auth.json")
+          NETWORK=$(jq -r '.[0].NetworkSettings.Networks | keys[0]' "$RUNNER_TEMP/auth.json")
+          ENTRYPOINT=$(jq -r '(.[0].Config.Entrypoint // []) | join(" ")' "$RUNNER_TEMP/auth.json")
+          mapfile -t COMMAND < <(jq -r '(.[0].Config.Cmd // [])[]' "$RUNNER_TEMP/auth.json")
+          echo "image $IMAGE network $NETWORK entrypoint [$ENTRYPOINT] command [${COMMAND[*]}]"
+          docker rm -f "$AUTH" > /dev/null
+          docker run -d --name "$AUTH" --network "$NETWORK" --network-alias "$AUTH" \
+            ${ENTRYPOINT:+--entrypoint "$ENTRYPOINT"} --env-file "$RUNNER_TEMP/auth.env" "$IMAGE" "${COMMAND[@]}" > /dev/null
+          timeout 90 bash -c 'until curl -sf -o /dev/null -H "apikey: $NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" http://127.0.0.1:54321/auth/v1/health; do sleep 2; done'
+          docker exec "$AUTH" printenv GOTRUE_RATE_LIMIT_HEADER
       - run: npm ci
       - name: Install locked Chromium
         timeout-minutes: 3
@@ -101,7 +124,8 @@ jobs:
             if (r.outcomes.entered !== 4) process.exit(1);
             if (!r.social.matches) { console.error("no match with like probability 1"); process.exit(1); }'
       # Free projects run on Nano (shared CPU, up to 0.5 GB). A CPU quota on the
-      # database container approximates it; memory is left as configured.
+      # database container approximates it; memory is left as configured. The
+      # 50-participant pass under this quota was recorded in run 47004896631.
       - name: Cap the database container at half a CPU
         run: docker update --cpus 0.5 "$DB_CONTAINER"
       - name: Load, 25 participants
@@ -111,6 +135,10 @@ jobs:
           node scripts/venue-night-load.mjs --participants 25 --arrival-seconds 600 --steady-seconds 180 --label p25 --out load-results/p25.json > /dev/null
           psql "$DB_URL" -c "select calls, round(total_exec_time) as total_ms, round(mean_exec_time::numeric, 2) as mean_ms, left(regexp_replace(query, '\s+', ' ', 'g'), 140) as query from extensions.pg_stat_statements order by total_exec_time desc limit 20" > load-results/p25-statements.txt
           { date -u +%FT%TZ; uptime; } > load-results/p25-end.txt
+      # Second pass without the CPU quota: separates what the quota causes
+      # from what concurrency alone causes (deadlocks seen at 50 under the quota).
+      - name: Lift the database CPU quota
+        run: docker update --cpus 0 "$DB_CONTAINER"
       - name: Load, 50 participants
         run: |
           psql "$DB_URL" -qc "select extensions.pg_stat_statements_reset()" > /dev/null
