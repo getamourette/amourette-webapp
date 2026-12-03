@@ -55,6 +55,48 @@ export function assertBrowserTestTarget(supabaseUrl) {
   if (refusal) throw new Error(refusal);
 }
 
+// Load tooling (#262) only: the disposable stack on this machine's own
+// loopback, exactly http://127.0.0.1:54321. Unlike the browser helper, the
+// development project is refused too: load is never sent to a hosted project.
+export function localStackTargetRefusal(supabaseUrl) {
+  let target;
+  try {
+    target = new URL(supabaseUrl);
+  } catch {
+    return "Refusing to run: NEXT_PUBLIC_SUPABASE_URL is not a valid URL.";
+  }
+  const localStack = target.protocol === "http:" && target.hostname === "127.0.0.1" && target.port === "54321"
+    && !target.username && !target.password && (target.pathname === "/" || target.pathname === "");
+  return localStack ? null : (
+    "Refusing to run: load tooling only targets the disposable local Supabase stack at http://127.0.0.1:54321. " +
+    "It never sends load to the development or production project."
+  );
+}
+
+export function assertLocalStackTarget(supabaseUrl) {
+  const refusal = localStackTargetRefusal(supabaseUrl);
+  if (refusal) throw new Error(refusal);
+}
+
+// The application started next to that stack: http://127.0.0.1:<port>, no
+// credentials or path, so a deployed preview or the production site is refused.
+export function localAppRefusal(appUrl) {
+  let target;
+  try {
+    target = new URL(appUrl);
+  } catch {
+    return "Refusing to run: the application URL is not a valid URL.";
+  }
+  const local = target.protocol === "http:" && target.hostname === "127.0.0.1" && /^\d{2,5}$/.test(target.port)
+    && !target.username && !target.password && target.pathname === "/" && !target.search && !target.hash;
+  return local ? null : "Refusing to run: load tooling only calls an application started on http://127.0.0.1:<port>.";
+}
+
+export function assertLocalAppTarget(appUrl) {
+  const refusal = localAppRefusal(appUrl);
+  if (refusal) throw new Error(refusal);
+}
+
 // Some test tooling also calls a deployed application with identities it
 // created on the development project. Production serves getamourette.com, so
 // that host and its subdomains are refused, and the URL must be given
