@@ -124,8 +124,8 @@ jobs:
             if (r.outcomes.entered !== 4) process.exit(1);
             if (!r.social.matches) { console.error("no match with like probability 1"); process.exit(1); }'
       # Free projects run on Nano (shared CPU, up to 0.5 GB). A CPU quota on the
-      # database container approximates it; memory is left as configured. The
-      # 50-participant pass under this quota was recorded in run 47004896631.
+      # database container approximates it; memory is left as configured. A
+      # pass without the quota is in the report (run 47009399335).
       - name: Cap the database container at half a CPU
         run: docker update --cpus 0.5 "$DB_CONTAINER"
       - name: Load, 25 participants
@@ -135,10 +135,6 @@ jobs:
           node scripts/venue-night-load.mjs --participants 25 --arrival-seconds 600 --steady-seconds 180 --label p25 --out load-results/p25.json > /dev/null
           psql "$DB_URL" -c "select calls, round(total_exec_time) as total_ms, round(mean_exec_time::numeric, 2) as mean_ms, left(regexp_replace(query, '\s+', ' ', 'g'), 140) as query from extensions.pg_stat_statements order by total_exec_time desc limit 20" > load-results/p25-statements.txt
           { date -u +%FT%TZ; uptime; } > load-results/p25-end.txt
-      # Second pass without the CPU quota: separates what the quota causes
-      # from what concurrency alone causes (deadlocks seen at 50 under the quota).
-      - name: Lift the database CPU quota
-        run: docker update --cpus 0 "$DB_CONTAINER"
       - name: Load, 50 participants
         run: |
           psql "$DB_URL" -qc "select extensions.pg_stat_statements_reset()" > /dev/null
@@ -151,7 +147,10 @@ jobs:
       - name: Show the results
         if: ${{ !cancelled() }}
         run: |
+          # Which statements deadlocked, if any (fixture data only).
+          docker logs "$DB_CONTAINER" 2>&1 | grep -i -A14 'deadlock detected' | head -300 > load-results/deadlocks.txt || true
           for file in load-results/*.json; do echo "== $file"; cat "$file"; done
+          cat load-results/deadlocks.txt
           cat load-results/*-statements.txt || true
           grep -iE 'error|warn' "$RUNNER_TEMP/next.log" | grep -viE 'token|bearer|key' | tail -40 || true
       # Fixture data and timings only: no token, key or real identity.

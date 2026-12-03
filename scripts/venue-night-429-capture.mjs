@@ -66,22 +66,26 @@ try {
   if (nightError) throw nightError;
 
   // Spend what is left of this address's anonymous budget.
-  let accepted = 0;
-  let firstRefusal = null;
-  for (let i = 0; i < maxSignIns; i++) {
-    const status = await signIn();
-    if (status === 200) { accepted++; continue; }
-    firstRefusal = status;
-    break;
-  }
-  result.acceptedBeforeRefusal = accepted;
-  result.refusalStatus = firstRefusal;
-  if (firstRefusal !== 429) throw new Error(`Expected a 429 after spending the budget, got ${firstRefusal} after ${accepted} sign-ins`);
+  const spendBudget = async () => {
+    let accepted = 0;
+    for (let i = 0; i < maxSignIns; i++) {
+      const status = await signIn();
+      if (status === 200) { accepted++; continue; }
+      if (status !== 429) throw new Error(`Expected a 429 after spending the budget, got ${status} after ${accepted} sign-ins`);
+      return accepted;
+    }
+    throw new Error(`No 429 after ${maxSignIns} sign-ins: the per-address limit is not applied`);
+  };
+  result.acceptedBeforeRefusal = await spendBudget();
+  result.refusalStatus = 429;
 
   // The guest scans the QR from the same address.
   const browser = await chromium.launch();
   try {
     for (const locale of ['fr', 'en']) {
+      // The bucket refills one sign-in every 12 s at 300 per hour: empty it
+      // again so this guest meets the refusal too.
+      result[`refilledBefore_${locale}`] = await spendBudget();
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale });
       await context.addInitScript(value => { try { localStorage.setItem('amourette-locale', value); } catch { /* opaque origin */ } }, locale);
       const page = await context.newPage();

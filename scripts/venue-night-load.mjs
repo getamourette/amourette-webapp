@@ -508,6 +508,7 @@ export async function run(options, env) {
         byStatus: Object.fromEntries(allStatuses),
         errorRate: totalRequests ? Number(([...allStatuses].filter(([status]) => !ok(status)).reduce((sum, [, n]) => sum + n, 0) / totalRequests).toFixed(4)) : 0,
         rate429: totalRequests ? Number(((allStatuses.get('429') ?? 0) / totalRequests).toFixed(4)) : 0,
+        latencyMs: summarize([...samples].filter(([label]) => !label.startsWith('realtime ')).flatMap(([, entry]) => entry.ms)),
         maxInFlight,
         steadyPerSecond: options.steadySeconds ? Number((steadyRequests / options.steadySeconds).toFixed(2)) : null,
         steadyPerParticipantPerMinute: options.steadySeconds ? Number((steadyRequests / options.steadySeconds * 60 / Math.max(1, outcome.entered ?? 1)).toFixed(1)) : null,
