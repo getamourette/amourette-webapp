@@ -16,7 +16,7 @@ export function RecoveryForm({ night, locale }: { night: string; locale: Locale 
     catch (e) { setError(e instanceof BookingError && e.status === 429 ? s.rate : s.error); }
     finally { setBusy(false); }
   }
-  return <details className={styles.recovery}><summary>{s.recover}</summary>{sent ? <p role="status" className={styles.notice}>{s.recoverySent}</p> :
-    <form className={styles.form} onSubmit={submit} noValidate><p className={styles.note}>{s.recoverHelp}</p><label className={styles.field}>{s.email}<input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
+  return <details id="booking-recovery" className={styles.recovery}><summary>{s.recover}</summary>{sent ? <p role="status" className={styles.notice}>{s.recoverySent}</p> :
+    <form className={styles.form} onSubmit={submit} noValidate><p className={styles.note}>{s.recoverHelp}</p><label className={styles.field}>{s.email}<input id="booking-recovery-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
       {error && <p role="alert" className={styles.error}>{error}</p>}<button disabled={busy} className={`${styles.button} ${styles.secondary}`}>{busy ? s.submitting : s.recover}</button></form>}</details>;
 }
