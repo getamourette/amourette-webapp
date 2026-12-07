@@ -1,6 +1,6 @@
 # A photo save gives up after bounded limits, retries once and keeps its staged upload
 
-Decided 2026-12-07, before the first night on 2026-12-10.
+Decided 2026-12-07, #638, before the first night on 2026-12-10.
 
 **Context.** On 2026-12-03 a founder onboarding on a weak mobile network at the venue
 stayed twice on "Enregistrement…" until giving up. The development logs showed the
