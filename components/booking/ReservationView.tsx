@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { type Locale } from "@/lib/strings";
 import { isRecord } from "@/lib/input-validation";
 import { bookingStrings } from "@/lib/booking-strings";
-import { bookingRange, venueAddress, bookingReference, bookingTime, depositLabel, parseBookingEvent, parseReservation, type BookingEvent, type Reservation, type StoredBooking } from "@/lib/booking";
+import { bookingRange, venueAddress, bookingReference, bookingTime, depositLabel, parseBookingEvent, parseReservation, reservationHeadline, type BookingEvent, type Reservation, type StoredBooking } from "@/lib/booking";
 import { freeCancellationOver, freeCancellationText } from "@/lib/free-cancellation";
 import { readBooking, clearBooking, storeBooking } from "@/lib/booking-storage";
 import { bookingLocale } from "@/lib/booking-storage";
@@ -133,7 +133,7 @@ export function ReservationView({ id, initialLocale = "fr" }: { id: string; init
   // A tab that saw its reservation paid never offers payment again, even once its access is refused (#476).
   const canResume = !(error === "invalid_access" && saved?.paid) && (!reservation || (reservation.state === "holding" && (failedAt === null || Date.parse(reservation.hold_until) > failedAt)));
   const paid = reservation?.state === "confirmed" && reservation.payment_state === "paid";
-  const title = !reservation ? s.reservation : paid ? s.confirmed : reservation.state === "cancelled" ? s.reservationCancelled : reservation.state === "expired" ? s.expired : s.holding;
+  const headline = reservationHeadline(reservation, event?.status); const title = s[headline];
   // #405: one block answers "am I refunded / is it over" before any detail.
   const amount = reservation ? depositLabel(reservation.amount_minor, reservation.currency, locale) : "";
   const refund = reservation?.refund_state;
@@ -156,10 +156,10 @@ export function ReservationView({ id, initialLocale = "fr" }: { id: string; init
         <div><strong>{outcome.title.replace("{amount}", amount)}</strong><p>{outcome.text}</p></div>
       </div>}
       <div className={styles.layout}>
-        {(qr || qrError || holding || event?.status === "cancelled" || event?.status === "ended") && <section>
+        {(qr || qrError || holding || event?.status === "cancelled" || (event?.status === "ended" && headline !== "ended")) && <section>
           {qr && <ReservationQr qr={qr} locale={locale} />}{qrError && <p role="status" className={styles.notice}>{s.qrError}</p>}
           {holding && <><p className={styles.notice}>{s.pendingHelp}</p><p className={styles.note}>{s.holdHelp}</p>{event && <p className={styles.note}>{s.hold}: {bookingTime(reservation.hold_until, event.timezone, locale)}</p>}</>}
-          {event?.status === "cancelled" && <p className={styles.notice}>{s.cancelled}</p>}{event?.status === "ended" && <p className={styles.notice}>{s.ended}</p>}
+          {event?.status === "cancelled" && <p className={styles.notice}>{s.cancelled}</p>}{event?.status === "ended" && headline !== "ended" && <p className={styles.notice}>{s.ended}</p>}
         </section>}
         <section><h2 className="text-2xl">{event?.venue_name}</h2><p className={styles.note}>{event && venueAddress(event.address, event.city)}</p>
           {eventError && <p role="status" className={styles.notice}>{s.unavailable}</p>}
