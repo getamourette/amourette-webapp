@@ -3322,7 +3322,7 @@ the browser's handling of their answers (`lib/photo-client.ts`, limits in
 Coverage: `tests/profile/door-onboarding.spec.ts` stalls the real staged upload and
 save requests (answer lost after the server succeeded, request never answered twice)
 under a fake clock, and checks the message, the automatic retry and that a retry
-reuses the ticket with no second upload or permission.
+reuses the ticket with no second upload or permission, or sends the photo again once when the kept ticket finds no staged file.
 
 ## Abuse quotas for free anonymous sessions — 2026-11-25 (#376, SEC-013)
 

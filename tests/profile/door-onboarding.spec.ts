@@ -124,6 +124,37 @@ test('a staged upload whose answer is lost gives up, keeps the photo, and Join a
   expect(backend.permissions()).toBe(1);
 });
 
+test('a staged upload that never reached storage is sent again once with a fresh ticket on Join again', async ({ page }) => {
+  const backend = await stubBackend(page, () => false);
+  let uploads = 0;
+  // The first upload stalls before any byte is stored; the second one lands.
+  await page.route('**/storage/v1/object/upload/sign/profile-photo-staging/**', route => {
+    uploads++;
+    return uploads === 1 ? new Promise(() => undefined) : route.fulfill({ json: { Key: 'staged' } });
+  });
+  const saves: unknown[] = [];
+  await page.route('**/api/profile-photo', route => {
+    saves.push(route.request().postDataJSON());
+    // The kept ticket points at a file the server never received.
+    return saves.length === 1
+      ? route.fulfill({ status: 400, json: { error: 'upload_missing' } })
+      : route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000999' } });
+  });
+  await page.clock.install();
+  const join = await reachConfirmation(page);
+  const upload = page.waitForRequest('**/storage/v1/object/upload/sign/profile-photo-staging/**');
+  await join.click();
+  await upload;
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(photoUploadTimeoutMs(1024 * 1024));
+  await expect(page.getByText(s.photoSaveNetwork, { exact: true })).toBeVisible();
+  await join.click();
+  await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
+  expect(saves).toEqual([{ ticket: 'door-ticket' }, { ticket: 'door-ticket' }]);
+  expect(uploads).toBe(2);
+  expect(backend.permissions()).toBe(2);
+});
+
 test('a save whose answer is lost after the server succeeded is retried once and lands the guest in the room', async ({ page }) => {
   let created = false;
   const backend = await stubBackend(page, () => created);
