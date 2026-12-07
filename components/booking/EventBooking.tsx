@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { t, type Locale } from "@/lib/strings";
 import { GENDERS, type Gender } from "@/lib/profile";
@@ -28,6 +28,16 @@ const noSubscription = () => () => {};
 async function subscribeNextNights(email: string, locale: Locale) {
   try { await ensureAnonSession(); await subscribeEmail(email, locale, "reservation"); }
   catch (error) { console.warn("Could not save the next-nights consent", error); }
+}
+// #631: the entry under the evening opens the recovery form at the end of the page, so a guest
+// who lost the email finds it without scrolling past the booking form first.
+function openRecovery(e: MouseEvent<HTMLAnchorElement>) {
+  const details = document.getElementById("booking-recovery");
+  if (!(details instanceof HTMLDetailsElement)) return;
+  e.preventDefault(); details.open = true;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  details.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  document.getElementById("booking-recovery-email")?.focus({ preventScroll: true });
 }
 const Icon = ({ name }: { name: keyof typeof icon }) => <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">{icon[name]}</svg>;
 
@@ -139,6 +149,7 @@ export function EventBooking({ night, initial, channel }: { night: string; initi
         {view === "form" && showsPlacesLeft(event.available) && <div className={`${styles.fact} ${styles.few}`}><Icon name="dot" /><p>{event.available === 1 ? s.placeLast : s.placesLeft.replace("{count}", String(event.available))}</p></div>}
         <p className={styles.cardNote}>{s.adults}</p>
       </div>
+      {view !== "saved" && <p className={styles.recoverLead}>{s.recoverLead} <a href="#booking-recovery" onClick={openRecovery}>{s.recover}</a></p>}
       <section className={styles.narrow}>
         {view === "closed" ? <><h2 className="text-2xl">{s[event.status === "not_open" ? "notOpen" : event.status as "closed" | "cancelled" | "ended"]}</h2>{event.status === "not_open" && <p className={styles.note}>{s.opens}: {bookingTime(event.opens_at, event.timezone, locale, device)}</p>}{event.walk_ins_possible && <p className={styles.notice}>{s.walkin}</p>}</> :
           view === "saved" ? <div className={styles.stack}><h2 className="text-2xl">{s.forgotten}</h2><a className={styles.button} href={`/reservations/${saved!.id}`}>{s.saved}</a></div> :
