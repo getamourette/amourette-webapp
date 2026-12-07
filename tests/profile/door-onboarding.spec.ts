@@ -3,7 +3,7 @@ import sharp from 'sharp';
 import { test, expect, type Page } from '@playwright/test';
 import { mockPhotoOnboarding } from '../helpers/photo-onboarding-ui';
 import { t } from '../../lib/strings';
-import { PHOTO_SAVE_TIMEOUT_MS, photoUploadTimeoutMs } from '../../lib/photo-upload';
+import { PHOTO_SAVE_TIMEOUT_MS, PHOTO_TICKET_TIMEOUT_MS, photoUploadTimeoutMs } from '../../lib/photo-upload';
 
 // Door onboarding failures (#485). The backend is stubbed, no shared users.
 const userId = '00000000-0000-4000-8000-000000000181';
@@ -153,6 +153,34 @@ test('a staged upload that never reached storage is sent again once with a fresh
   expect(saves).toEqual([{ ticket: 'door-ticket' }, { ticket: 'door-ticket' }]);
   expect(uploads).toBe(2);
   expect(backend.permissions()).toBe(2);
+});
+
+test('an upload permission request that stalls gives up, keeps the photo, and Join again completes the save', async ({ page }) => {
+  await stubBackend(page, () => false);
+  let permissions = 0;
+  // Registered after stubBackend, so it takes precedence: the first request never answers.
+  await page.route('**/api/profile-photo/upload', route => {
+    permissions++;
+    return permissions === 1 ? new Promise(() => undefined) : route.fulfill({ json: { path: `${userId}/door.png`, token: 'test-token', ticket: 'door-ticket' } });
+  });
+  const saves: unknown[] = [];
+  await page.route('**/api/profile-photo', route => {
+    saves.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000999' } });
+  });
+  await page.clock.install();
+  const join = await reachConfirmation(page);
+  const permission = page.waitForRequest('**/api/profile-photo/upload');
+  await join.click();
+  await permission;
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(PHOTO_TICKET_TIMEOUT_MS + 1_000);
+  await expect(page.getByText(s.photoSaveNetwork, { exact: true })).toBeVisible();
+  await expect(join).toBeEnabled();
+  await join.click();
+  await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
+  expect(permissions).toBe(2);
+  expect(saves).toEqual([{ ticket: 'door-ticket' }]);
 });
 
 test('a save whose answer is lost after the server succeeded is retried once and lands the guest in the room', async ({ page }) => {
