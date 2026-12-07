@@ -105,7 +105,10 @@ test('a staged upload whose answer is lost gives up, keeps the photo, and Join a
   });
   await page.clock.install();
   const join = await reachConfirmation(page);
+  // Time jumps only once the stalled step is reached, never during an earlier one.
+  const upload = page.waitForRequest('**/storage/v1/object/upload/sign/profile-photo-staging/**');
   await join.click();
+  await upload;
   await expect(savingButton(page)).toBeVisible();
   await page.clock.fastForward(photoUploadTimeoutMs(0) - 1_000);
   await expect(savingButton(page)).toBeVisible();
@@ -133,7 +136,9 @@ test('a save whose answer is lost after the server succeeded is retried once and
   });
   await page.clock.install();
   const join = await reachConfirmation(page);
+  const save = page.waitForRequest(request => request.url().endsWith('/api/profile-photo'));
   await join.click();
+  await save;
   await expect(savingButton(page)).toBeVisible();
   await page.clock.fastForward(PHOTO_SAVE_TIMEOUT_MS + 1_000);
   await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
@@ -152,11 +157,14 @@ test('a save request that stalls twice says so, keeps the photo, and Join again 
   });
   await page.clock.install();
   const join = await reachConfirmation(page);
+  const save = page.waitForRequest(request => request.url().endsWith('/api/profile-photo'));
   await join.click();
+  await save;
   await expect(savingButton(page)).toBeVisible();
   await page.clock.fastForward(PHOTO_SAVE_TIMEOUT_MS + 1_000);
   await expect(page.getByText(s.photoSaveRetrying, { exact: true })).toBeVisible();
   await expect(savingButton(page)).toBeVisible();
+  await expect.poll(() => saves.length).toBe(2);
   await page.clock.fastForward(PHOTO_SAVE_TIMEOUT_MS + 1_000);
   await expect(page.getByText(s.photoSaveNetwork, { exact: true })).toBeVisible();
   await expect(join).toBeEnabled();
