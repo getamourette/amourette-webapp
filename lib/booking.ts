@@ -17,6 +17,8 @@ export type Reservation = {
   state: "holding" | "confirmed" | "cancelled" | "expired"; payment_state: "pending" | "unpaid" | "paid";
   hold_until: string; starts_at: string; ends_at: string; cancellation_deadline: string;
   amount_minor: number; currency: "eur" | "usd"; refund_state: string | null; cancellation_refundable: boolean | null;
+  // #630: the door's verdict, from private.launch_arrivals (no row until the door confirms).
+  arrival: "verified" | "no_show" | null; verified_at: string | null;
 };
 const instant = (v: unknown): v is string => typeof v === "string" && Number.isFinite(Date.parse(v));
 const moneyValid = (v: Record<string, unknown>) => Number.isInteger(v.amount_minor) && Number(v.amount_minor) > 0 && Number(v.amount_minor) <= 99999999 && ["eur", "usd"].includes(String(v.currency));
@@ -37,8 +39,19 @@ export function parseReservation(v: unknown): Reservation {
     !["pending", "unpaid", "paid"].includes(String(v.payment_state)) || !moneyValid(v) ||
     !["hold_until", "starts_at", "ends_at", "cancellation_deadline"].every(k => instant(v[k])) ||
     !(v.cancellation_refundable === null || typeof v.cancellation_refundable === "boolean") ||
+    !(v.arrival === null || v.arrival === "verified" || v.arrival === "no_show") || !(v.verified_at === null || instant(v.verified_at)) ||
+    (v.arrival === "verified") !== (v.verified_at !== null) ||
     !(v.refund_state === null || ["queued", "pending", "succeeded", "failed", "review_needed"].includes(String(v.refund_state)))) throw new Error("reservation_unavailable");
   return v as Reservation;
+}
+// #630: the page headline follows the server's reservation, arrival and event states, never
+// the return URL. An arrival confirmed at the door outranks "reserved"; a paid place whose
+// evening is over without an arrival is no longer "reserved" either.
+export type ReservationHeadline = "reservation" | "confirmed" | "arrived" | "ended" | "reservationCancelled" | "expired" | "holding";
+export function reservationHeadline(r: Reservation | null, eventStatus?: BookingEvent["status"]): ReservationHeadline {
+  if (!r) return "reservation";
+  if (r.state === "confirmed" && r.payment_state === "paid") return r.arrival === "verified" ? "arrived" : eventStatus === "ended" ? "ended" : "confirmed";
+  return r.state === "cancelled" ? "reservationCancelled" : r.state === "expired" ? "expired" : "holding";
 }
 export const depositLabel = (amount: number, currency: string, locale: Locale) => new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase() }).format(amount / 100);
 // Times are always the venue's. Its zone is named only on a device whose own clock reads differently (#405).
