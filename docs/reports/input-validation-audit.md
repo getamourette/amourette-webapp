@@ -3306,6 +3306,24 @@ conversion), `tests/profile/heic-save-reuse.spec.ts` (browser sends the referenc
 no second upload; fallback on `source_missing`).
 
 
+### Photo save time limits and staged-ticket reuse (2026-12-07)
+
+No server contract changes: `POST /api/profile-photo/upload`, the signed staging
+upload and `POST /api/profile-photo` accept exactly the inputs above. What changes is
+the browser's handling of their answers (`lib/photo-client.ts`, limits in
+`lib/photo-upload.ts`, decision `docs/decisions/2026-12-07-photo-save-time-limits.md`).
+
+| Boundary | Contract and enforcement |
+| --- | --- |
+| Time limits of a photo save | Session read 15 s, upload permission 20 s, staged upload 30 s plus 1 ms per 25 bytes of the uploaded file (about 200 kbit/s), each save or recrop request 45 s including its error body. A step past its limit, or a dropped connection, is the client error `network`: the fetch is aborted, a step that takes no signal is abandoned. The guest sees "The connection is too weak right now. Your photo and framing are kept, try again." and the same button retries; selection, crop and wizard fields stay in memory. |
+| Automatic retry | One per save, only for a `network` failure of `POST /api/profile-photo`, with the identical body, announced as "Slow connection. Trying again…". The server's revision check under lock keeps it idempotent: after a lost answer, a `409` or `400 upload_missing` on the retry is reported as `stale`, and onboarding then reads the guest's own profile row (15 s database limit) and enters the room if it exists. |
+| Staged ticket kept in memory | The last ticket of each selected `File`, with the exact command it signs (revision, profile fields, crop, round crop), for at most eight minutes (server limit ten). A later attempt with the same file and command sends only `{ticket}`; `400 upload_missing` then falls back once to a fresh permission and upload. Dropped after a successful save, a refusal from Storage or any server answer other than `converter_busy`; kept after `network` and `converter_busy`. Never written to browser storage. |
+
+Coverage: `tests/profile/door-onboarding.spec.ts` stalls the real staged upload and
+save requests (answer lost after the server succeeded, request never answered twice)
+under a fake clock, and checks the message, the automatic retry and that a retry
+reuses the ticket with no second upload or permission.
+
 ## Abuse quotas for free anonymous sessions — 2026-11-25 (#376, SEC-013)
 
 No new input. Existing inputs gain per-account bounds, enforced in the database,

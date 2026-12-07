@@ -115,6 +115,8 @@ type Dict = {
     photoRejected: string;
     photoReviewFailed: string;
     photoUploadFailed: string;
+    photoSaveNetwork: string;
+    photoSaveRetrying: string;
     photoCropTooLarge: string;
     genericError: string;
     crop: {
@@ -458,6 +460,8 @@ export const t: Record<Locale, Dict> = {
         "Please use a clear real photo of your face. No blank images, memes, screenshots, group photos, or hidden faces.",
       photoReviewFailed: "Couldn't check your photo. Try again.",
       photoUploadFailed: "Couldn’t upload your photo. Try again.",
+      photoSaveNetwork: "The connection is too weak right now. Your photo and framing are kept, try again.",
+      photoSaveRetrying: "Slow connection. Trying again…",
       photoCropTooLarge: "This crop is too large to save at full quality. Choose a tighter crop.",
       genericError: "Something went wrong. Try again.",
       crop: {
@@ -780,6 +784,8 @@ export const t: Record<Locale, Dict> = {
         "Utilise une vraie photo claire de ton visage. Pas d'image vide, meme, capture d'écran, photo de groupe ou visage caché.",
       photoReviewFailed: "Impossible de vérifier ta photo. Réessaie.",
       photoUploadFailed: "Impossible d’envoyer ta photo. Réessaie.",
+      photoSaveNetwork: "La connexion est trop faible pour l’instant. Ta photo et ton cadrage sont gardés, réessaie.",
+      photoSaveRetrying: "Connexion lente. Nouvel essai…",
       photoCropTooLarge: "Ce recadrage est trop volumineux pour être enregistré en pleine qualité. Choisis un cadrage plus serré.",
       genericError: "Un problème est survenu. Réessaie.",
       crop: {
@@ -1100,6 +1106,8 @@ export const t: Record<Locale, Dict> = {
         "Usa una foto real y clara de tu cara. Sin imágenes vacías, memes, capturas, fotos de grupo ni caras ocultas.",
       photoReviewFailed: "No se pudo revisar tu foto. Inténtalo de nuevo.",
       photoUploadFailed: "No se ha podido subir tu foto. Inténtalo de nuevo.",
+      photoSaveNetwork: "La conexión es demasiado débil ahora mismo. Conservamos tu foto y tu encuadre, inténtalo de nuevo.",
+      photoSaveRetrying: "Conexión lenta. Reintentando…",
       photoCropTooLarge: "Este recorte es demasiado grande para guardarlo con la máxima calidad. Elige un encuadre más cerrado.",
       genericError: "Algo salió mal. Inténtalo de nuevo.",
       crop: {
