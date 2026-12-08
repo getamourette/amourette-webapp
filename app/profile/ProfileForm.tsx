@@ -761,7 +761,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
       return true;
     } catch (error) {
       void photoState.refresh();
-      setPhotoError(error instanceof Error && error.message === "stale" ? s.crop.stale : error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : s.photoUploadFailed);
+      setPhotoError(error instanceof Error && error.message === "stale" ? s.crop.stale : error instanceof Error && error.message === "network" ? s.photoSaveNetwork : error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : s.photoUploadFailed);
       return false;
     }
   }
@@ -853,16 +853,17 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
         first_name: firstName.trim(), bio: bio.trim() || null,
         gender, interested_in: interestedIn, adult_confirmed: adultConfirmed,
         matching_consent: true, matching_consent_version: MATCHING_CONSENT_VERSION, matching_consent_locale: locale,
-      }, photoCrop, roundCrop, () => setMessage(s.photoBusyRetrying));
+      }, photoCrop, roundCrop, reason => setMessage(reason === "busy" ? s.photoBusyRetrying : s.photoSaveRetrying));
     } catch (error) {
       // A save whose answer was lost may already have created the profile;
-      // the retry then gets 409. Re-read it instead of looping on errors (#485).
-      const created = error instanceof Error && error.message === "stale" &&
+      // the retry then gets 409, or the save timed out after the server
+      // committed. Re-read it instead of looping on errors (#485).
+      const created = error instanceof Error && (error.message === "stale" || error.message === "network") &&
         Boolean((await supabase.from("profiles").select("id").eq("id", userId).maybeSingle()).data);
       if (!created) {
         setSaving(false);
         if (isBioLengthError(error)) return rejectBio();
-        return setMessage(error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : s.photoUploadFailed);
+        return setMessage(error instanceof Error && error.message === "network" ? s.photoSaveNetwork : error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : s.photoUploadFailed);
       }
     }
 

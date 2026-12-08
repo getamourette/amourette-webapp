@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { test, expect, type Page } from '@playwright/test';
 import { mockPhotoOnboarding } from '../helpers/photo-onboarding-ui';
 import { t } from '../../lib/strings';
+import { PHOTO_SAVE_TIMEOUT_MS, PHOTO_TICKET_TIMEOUT_MS, photoUploadTimeoutMs } from '../../lib/photo-upload';
 
 // Door onboarding failures (#485). The backend is stubbed, no shared users.
 const userId = '00000000-0000-4000-8000-000000000181';
@@ -82,10 +83,155 @@ test('a save whose answer was lost after the profile was created lands the guest
   });
   const join = await reachConfirmation(page);
   await join.click();
-  await expect(page.getByText(s.photoUploadFailed, { exact: true })).toBeVisible();
-  await join.click();
+  // The dropped answer gets one automatic retry; its 409 finds the profile.
   await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
   expect(saves).toBe(2);
+});
+
+// Weak mobile network (3 December): the staged upload or the save request is
+// stalled, or its answer is lost after the server succeeded. The real step
+// hangs; only the client's own time limit can end the wait.
+const savingButton = (page: Page) => page.getByTestId('onboarding-confirmation').getByRole('button', { name: s.saving, exact: true });
+
+test('a staged upload whose answer is lost gives up, keeps the photo, and Join again saves without a second upload', async ({ page }) => {
+  const backend = await stubBackend(page, () => false);
+  let uploads = 0;
+  // The storage server stored the bytes, but its answer never reaches the phone.
+  await page.route('**/storage/v1/object/upload/sign/profile-photo-staging/**', () => { uploads++; return new Promise(() => undefined); });
+  const saves: unknown[] = [];
+  await page.route('**/api/profile-photo', route => {
+    saves.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000999' } });
+  });
+  await page.clock.install();
+  const join = await reachConfirmation(page);
+  // Time jumps only once the stalled step is reached, never during an earlier one.
+  const upload = page.waitForRequest('**/storage/v1/object/upload/sign/profile-photo-staging/**');
+  await join.click();
+  await upload;
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(photoUploadTimeoutMs(0) - 1_000);
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(photoUploadTimeoutMs(64 * 1024));
+  await expect(page.getByText(s.photoSaveNetwork, { exact: true })).toBeVisible();
+  await expect(join).toBeEnabled();
+  expect(saves).toEqual([]);
+  // The retry sends the staged upload's ticket: no second upload, no new ticket.
+  await join.click();
+  await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
+  expect(saves).toEqual([{ ticket: 'door-ticket' }]);
+  expect(uploads).toBe(1);
+  expect(backend.permissions()).toBe(1);
+});
+
+test('a staged upload that never reached storage is sent again once with a fresh ticket on Join again', async ({ page }) => {
+  const backend = await stubBackend(page, () => false);
+  let uploads = 0;
+  // The first upload stalls before any byte is stored; the second one lands.
+  await page.route('**/storage/v1/object/upload/sign/profile-photo-staging/**', route => {
+    uploads++;
+    return uploads === 1 ? new Promise(() => undefined) : route.fulfill({ json: { Key: 'staged' } });
+  });
+  const saves: unknown[] = [];
+  await page.route('**/api/profile-photo', route => {
+    saves.push(route.request().postDataJSON());
+    // The kept ticket points at a file the server never received.
+    return saves.length === 1
+      ? route.fulfill({ status: 400, json: { error: 'upload_missing' } })
+      : route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000999' } });
+  });
+  await page.clock.install();
+  const join = await reachConfirmation(page);
+  const upload = page.waitForRequest('**/storage/v1/object/upload/sign/profile-photo-staging/**');
+  await join.click();
+  await upload;
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(photoUploadTimeoutMs(1024 * 1024));
+  await expect(page.getByText(s.photoSaveNetwork, { exact: true })).toBeVisible();
+  await join.click();
+  await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
+  expect(saves).toEqual([{ ticket: 'door-ticket' }, { ticket: 'door-ticket' }]);
+  expect(uploads).toBe(2);
+  expect(backend.permissions()).toBe(2);
+});
+
+test('an upload permission request that stalls gives up, keeps the photo, and Join again completes the save', async ({ page }) => {
+  await stubBackend(page, () => false);
+  let permissions = 0;
+  // Registered after stubBackend, so it takes precedence: the first request never answers.
+  await page.route('**/api/profile-photo/upload', route => {
+    permissions++;
+    return permissions === 1 ? new Promise(() => undefined) : route.fulfill({ json: { path: `${userId}/door.png`, token: 'test-token', ticket: 'door-ticket' } });
+  });
+  const saves: unknown[] = [];
+  await page.route('**/api/profile-photo', route => {
+    saves.push(route.request().postDataJSON());
+    return route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000999' } });
+  });
+  await page.clock.install();
+  const join = await reachConfirmation(page);
+  const permission = page.waitForRequest('**/api/profile-photo/upload');
+  await join.click();
+  await permission;
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(PHOTO_TICKET_TIMEOUT_MS + 1_000);
+  await expect(page.getByText(s.photoSaveNetwork, { exact: true })).toBeVisible();
+  await expect(join).toBeEnabled();
+  await join.click();
+  await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
+  expect(permissions).toBe(2);
+  expect(saves).toEqual([{ ticket: 'door-ticket' }]);
+});
+
+test('a save whose answer is lost after the server succeeded is retried once and lands the guest in the room', async ({ page }) => {
+  let created = false;
+  const backend = await stubBackend(page, () => created);
+  const saves: unknown[] = [];
+  await page.route('**/api/profile-photo', route => {
+    saves.push(route.request().postDataJSON());
+    // The server commits and deletes the staged file; the answer is lost.
+    if (saves.length === 1) { created = true; return new Promise(() => undefined); }
+    return route.fulfill({ status: 400, json: { error: 'upload_missing' } });
+  });
+  await page.clock.install();
+  const join = await reachConfirmation(page);
+  const save = page.waitForRequest(request => request.url().endsWith('/api/profile-photo'));
+  await join.click();
+  await save;
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(PHOTO_SAVE_TIMEOUT_MS + 1_000);
+  await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
+  expect(saves).toEqual([{ ticket: 'door-ticket' }, { ticket: 'door-ticket' }]);
+  expect(backend.permissions()).toBe(1);
+});
+
+test('a save request that stalls twice says so, keeps the photo, and Join again reuses the staged upload', async ({ page }) => {
+  const backend = await stubBackend(page, () => false);
+  const saves: unknown[] = [];
+  await page.route('**/api/profile-photo', route => {
+    saves.push(route.request().postDataJSON());
+    // The request never reaches the server, twice.
+    if (saves.length <= 2) return new Promise(() => undefined);
+    return route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000999' } });
+  });
+  await page.clock.install();
+  const join = await reachConfirmation(page);
+  const save = page.waitForRequest(request => request.url().endsWith('/api/profile-photo'));
+  await join.click();
+  await save;
+  await expect(savingButton(page)).toBeVisible();
+  await page.clock.fastForward(PHOTO_SAVE_TIMEOUT_MS + 1_000);
+  await expect(page.getByText(s.photoSaveRetrying, { exact: true })).toBeVisible();
+  await expect(savingButton(page)).toBeVisible();
+  await expect.poll(() => saves.length).toBe(2);
+  await page.clock.fastForward(PHOTO_SAVE_TIMEOUT_MS + 1_000);
+  await expect(page.getByText(s.photoSaveNetwork, { exact: true })).toBeVisible();
+  await expect(join).toBeEnabled();
+  expect(saves).toHaveLength(2);
+  await join.click();
+  await expect(page).toHaveURL(new RegExp(`/v/${venue}$`));
+  expect(saves).toEqual([{ ticket: 'door-ticket' }, { ticket: 'door-ticket' }, { ticket: 'door-ticket' }]);
+  expect(backend.permissions()).toBe(1);
 });
 
 test('a refused save with no profile behind it keeps the error and the guest on the form', async ({ page }) => {

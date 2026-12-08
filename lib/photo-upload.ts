@@ -67,3 +67,15 @@ export function fitPhotoCrop(crop: PhotoCrop, width: number, height: number, asp
   return { x: Math.max(0, Math.min(100 - w, crop.x + crop.width / 2 - w / 2)),
     y: Math.max(0, Math.min(100 - h, crop.y + crop.height / 2 - h / 2)), width: w, height: h };
 }
+
+// A weak mobile network can stall a request, or lose its answer after the
+// server succeeded, without any error. Every network step of a photo save gives
+// up after these limits so the guest gets a retry instead of an endless
+// "Saving…". The staged upload allows about 200 kbit/s on top of a fixed base.
+export const PHOTO_SESSION_TIMEOUT_MS = 15_000;
+export const PHOTO_TICKET_TIMEOUT_MS = 20_000;
+export const PHOTO_UPLOAD_BASE_TIMEOUT_MS = 30_000;
+export const PHOTO_SAVE_TIMEOUT_MS = 45_000;
+export function photoUploadTimeoutMs(bytes: number) {
+  return PHOTO_UPLOAD_BASE_TIMEOUT_MS + Math.ceil(bytes / 25);
+}
