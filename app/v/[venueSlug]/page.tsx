@@ -811,6 +811,16 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         setJustLeftVenue(false);
         setEntryEligible(false);
 
+        // The participant's own profile reads need only the session: start
+        // them beside the venue lookup instead of after it (#640). Awaited
+        // below; an early exit must not leave an unhandled rejection.
+        const ownReads = Promise.all([
+          loadProfileById(user.id, signal),
+          supabase.from("profile_private").select("adult_confirmed_at")
+            .eq("id", user.id).abortSignal(signal).maybeSingle(),
+        ]);
+        ownReads.catch(() => undefined);
+
         // Participants cannot list venues: the slug in the URL is the only
         // way to resolve one (SEC-001).
         const { data: venueRow, error: venueError } = await supabase
@@ -822,13 +832,13 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           setStatus("notfound");
           return;
         }
-        const { error: scanError } = await supabase.rpc("record_venue_scan", {
+        // The scan is recorded while the night is read; check-in still waits
+        // for it below, so the night report keeps scan before arrival (#640).
+        const scan = supabase.rpc("record_venue_scan", {
           p_venue_id: venueRow.id,
-        }).abortSignal(signal);
-        if (scanError) {
-          console.warn("Could not record venue scan", scanError);
-        }
-        if (signal.aborted) return;
+        }).abortSignal(signal).then(({ error: scanError }) => {
+          if (scanError) console.warn("Could not record venue scan", scanError);
+        });
 
         setVenue(venueRow);
 
@@ -892,26 +902,23 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         }
 
         const profilePath = `/profile?venue=${encodeURIComponent(venueSlug)}`;
-        const myProfile = await loadProfileById(user.id);
+        const [myProfile, { data: privateProfile, error: privateError }] = await ownReads;
         if (signal.aborted) return;
         if (!myProfile) {
           router.replace(profilePath);
           return;
         }
 
-        const { data: privateProfile, error: privateError } = await supabase
-          .from("profile_private")
-          .select("adult_confirmed_at")
-          .eq("id", user.id)
-          .abortSignal(signal).maybeSingle();
         if (privateError) throw privateError;
-        if (signal.aborted) return;
         if (!privateProfile?.adult_confirmed_at) {
           router.replace(profilePath);
           return;
         }
 
         setMe(myProfile);
+
+        await scan;
+        if (signal.aborted) return;
 
         // Resolve this exact venue-night from durable presence history before
         // check-in. Returning to an old URL after leaving must stay checked out
