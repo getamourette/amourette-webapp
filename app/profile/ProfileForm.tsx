@@ -132,6 +132,9 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
   const [roundPreviewUrl, setRoundPreviewUrl] = useState("");
   useEffect(() => () => { if (roundPreviewUrl) URL.revokeObjectURL(roundPreviewUrl); }, [roundPreviewUrl]);
   const ownedPreviewUrl = useRef("");
+  // The accepted local preview stays on screen until the stored photo is ready (#640).
+  const [savedPreviewUrl, setSavedPreviewUrl] = useState("");
+  useEffect(() => () => { if (savedPreviewUrl) URL.revokeObjectURL(savedPreviewUrl); }, [savedPreviewUrl]);
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   // Never restore agreement from a browser draft. Changing the displayed
   // language requires accepting that language's exact versioned wording.
@@ -756,7 +759,10 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
       else await submitPhoto(photo, photoState.state.revision, undefined, photoCrop, roundCrop);
       clearSourceCache();
       await photoState.refresh();
+      const kept = ownedPreviewUrl.current;
+      ownedPreviewUrl.current = "";
       clearSelectedPhoto();
+      setSavedPreviewUrl(kept);
       invalidatePhotos();
       return true;
     } catch (error) {
@@ -928,7 +934,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
             bioCorrection={bioCorrection ? <BioCorrection unified={Boolean(profileReview.review)} state={bioCorrection} locale={locale} draft={bio} onDraftChange={setBio} /> : textCorrections.error ? <p role="alert">{textModerationStrings[locale].error} <button type="button" onClick={() => void textCorrections.refresh()} className="min-h-11 underline">{textModerationStrings[locale].retry}</button></p> : undefined}
             nameCorrection={<NameCorrection unified={Boolean(profileReview.review)} correctionRequired={textCorrections.rows.some(row => row.field === "first_name" && row.required)} currentName={firstName} locale={locale} onNameChange={setFirstName} onDirtyChange={setNameDirty} />}
             photo={!profileReview.review && <PhotoSection state={photoState.state} versions={photoState.versions} locale={locale} unified={Boolean(profileReview.review) || profileReview.error}
-              previewUrl={previewUrl} selected={photo !== null} sending={saving && !bioSaving}
+              previewUrl={previewUrl} savedPreviewUrl={savedPreviewUrl} selected={photo !== null} sending={saving && !bioSaving}
               disabled={saving || preferencesBusy || openingCrop} error={photoError}
               onPhotoChange={handlers.onPhotoChange} onRecrop={handlers.onRecrop}
               onSend={() => void handlePhotoSubmit()} onKeep={clearSelectedPhoto}
