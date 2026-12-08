@@ -133,8 +133,15 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
   useEffect(() => () => { if (roundPreviewUrl) URL.revokeObjectURL(roundPreviewUrl); }, [roundPreviewUrl]);
   const ownedPreviewUrl = useRef("");
   // The accepted local preview stays on screen until the stored photo is ready (#640).
-  const [savedPreviewUrl, setSavedPreviewUrl] = useState("");
-  useEffect(() => () => { if (savedPreviewUrl) URL.revokeObjectURL(savedPreviewUrl); }, [savedPreviewUrl]);
+  // It belongs to the version the save created: the first one that replaces the
+  // version shown before the save. A cancelled or refused submission brings back
+  // another version, which never shows this preview.
+  const [savedPreview, setSavedPreview] = useState<{ url: string; before?: string | null; version?: string } | null>(null);
+  useEffect(() => () => { if (savedPreview?.url) URL.revokeObjectURL(savedPreview.url); }, [savedPreview?.url]);
+  if (savedPreview && !savedPreview.version && savedPhotoVersion && savedPhotoVersion !== savedPreview.before) {
+    setSavedPreview({ ...savedPreview, version: savedPhotoVersion });
+  }
+  const savedPreviewUrl = savedPreview?.version && savedPreview.version === savedPhotoVersion ? savedPreview.url : "";
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   // Never restore agreement from a browser draft. Changing the displayed
   // language requires accepting that language's exact versioned wording.
@@ -753,6 +760,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
   async function saveSelectedPhoto() {
     if (!photo) return true;
     setPhotoError("");
+    const before = savedPhotoVersion;
     try {
       if (!photoState.state) throw new Error('Photo state unavailable');
       if (recrop && photoCrop) await recropPhoto(recrop.version, recrop.revision, photoCrop, roundCrop);
@@ -762,7 +770,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
       const kept = ownedPreviewUrl.current;
       ownedPreviewUrl.current = "";
       clearSelectedPhoto();
-      setSavedPreviewUrl(kept);
+      setSavedPreview(kept ? { url: kept, before } : null);
       invalidatePhotos();
       return true;
     } catch (error) {

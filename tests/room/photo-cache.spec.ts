@@ -159,4 +159,20 @@ test('after sending a new photo, the editor keeps it on screen until the stored 
   await expect(picker.locator('img')).not.toHaveAttribute('src', preview!, { timeout: 30_000 });
   await expect(picker.locator('img')).toHaveJSProperty('complete', true);
   expect(await page.evaluate(() => (window as unknown as { __picker: { empty: number } }).__picker.empty)).toBe(0);
+
+  // Cancelling that submission brings back the photo shown before: the kept
+  // preview of the cancelled photo is never shown in its place, even while the
+  // previous photo is still downloading.
+  await page.evaluate(preview => {
+    const state = { stale: 0 };
+    (window as unknown as { __cancelled: typeof state }).__cancelled = state;
+    const tick = () => {
+      if (document.querySelector(`[data-testid=photo-picker] img[src="${preview}"]`)) state.stale++;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, preview!);
+  await page.getByRole('button', { name: 'Cancel submission', exact: true }).click();
+  await expect(picker.locator('img')).toHaveJSProperty('naturalWidth', 390, { timeout: 30_000 });
+  expect(await page.evaluate(() => (window as unknown as { __cancelled: { stale: number } }).__cancelled.stale)).toBe(0);
 });
