@@ -3382,6 +3382,13 @@ browser storage. Storage downloads keep their fresh nonce and `no-store`, and
 Storage RLS remains authoritative for every download.
 
 
+### Crop coordinates rounded before sizing (#495, 2026-12-09)
+
+| Input | Contract | Enforcement and feedback |
+| --- | --- | --- |
+| `crop`, `roundCrop`, `roundSourceCrop` of a photo save (ticket, stored source, recrop) | Unchanged shape and bounds (`isPhotoCrop`, pixel-square rounds). After validation the photo route rounds each value to a millionth of a percent (`quantizePhotoCrop` in `lib/photo-upload.ts`); a width or height that rounding would push past the image edge is clamped to it. `photoCropPixels` then computes each edge as an exact integer division rounded half up, the same result as the SQL `numeric` recomputation in `submit_profile_photo_crop` and `submit_profile_photo_framing`. The rounded values are the ones sized, stored and sent to the RPC. | No new refusal. Before, float rounding disagreed with SQL on half-pixel edges and a valid frame (for example the default frame of a 1290x2796 screenshot) was refused with `invalid photo dimensions` on every retry. A crop that rounding makes invalid is still refused by the existing `isPhotoCrop` and square checks with `invalid_photo`. `scripts/test-photo-sql.mjs` sends 849 frames (default frames of nine phone sizes, then random frames) through the route's sizing into the real RPCs and requires every one to be accepted. |
+
+
 ### Photo pixel count checked at selection (#495, 2026-12-09)
 
 | Input | Contract | Enforcement and feedback |
