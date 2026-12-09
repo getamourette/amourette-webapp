@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 // @ts-expect-error Node's direct TypeScript runner requires the file extension.
-import { emptyRoomVariant, feedTransition } from "../lib/empty-room.ts";
+import { emptyRoomVariant, feedTransition, firstArrival, keepFeedOrder } from "../lib/empty-room.ts";
 
 // Initial load, nobody else checked in: the room is genuinely still filling.
 assert.equal(
@@ -70,5 +70,31 @@ assert.equal(
 assert.equal(feedTransition(["a"], []), "drained", "last profile leaves");
 assert.equal(feedTransition(["a", "b"], []), "drained", "the room empties at once");
 assert.equal(feedTransition([], []), "none", "still empty is not a transition");
+
+
+// Z3-I13 (#493): a re-read never reorders the profiles already shown.
+{
+  const row = (id: string, photo = "old") => ({ id, photo });
+  const shown = [row("charlie"), row("dana"), row("eve")];
+  const order = (rows: Array<{ id: string }>) => rows.map((r) => r.id);
+  assert.deepEqual(
+    order(keepFeedOrder(shown, [row("bob"), row("charlie"), row("dana"), row("eve")])),
+    ["charlie", "dana", "eve", "bob"],
+    "a guest who comes back with an early check-in is appended, not put above"
+  );
+  assert.deepEqual(
+    order(keepFeedOrder(shown, [row("eve"), row("fay"), row("charlie"), row("gus")])),
+    ["charlie", "eve", "fay", "gus"],
+    "known profiles keep their order, departures drop out, new ones follow in server order"
+  );
+  assert.equal(
+    keepFeedOrder(shown, [row("dana", "new")])[0].photo,
+    "new",
+    "the fresh row is kept, so an updated photo still lands"
+  );
+  assert.deepEqual(order(keepFeedOrder([], shown)), ["charlie", "dana", "eve"], "first fill keeps the server order");
+  assert.equal(firstArrival(["a", "b"], ["a", "b", "c", "d"]), "c", "the cue leads to the first new profile");
+  assert.equal(firstArrival(["a", "b"], ["b"]), null, "a departure is not an arrival");
+}
 
 process.stdout.write("Empty live-room state regression passed.\n");
