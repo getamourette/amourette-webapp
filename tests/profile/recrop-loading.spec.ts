@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '@playwright/test';
 import { mockPhotoOnboarding } from '../helpers/photo-onboarding-ui';
 import { cropZoom, cropReady, setCropZoom } from '../helpers/photo-crop-ui';
+import { t } from '../../lib/strings';
 
 async function finalPreview(page: Page, name: string) {
   await page.goto('/profile');
@@ -28,7 +29,7 @@ async function finalPreview(page: Page, name: string) {
   await page.getByRole('group', { name: 'I am', exact: true }).getByRole('button', { name: 'Woman', exact: true }).click();
   await page.getByRole('group', { name: 'I’d like to meet', exact: true }).getByRole('button', { name: 'Man', exact: true }).click();
   await next.click();
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: t.en.profile.onb.skip, exact: true }).click();
   await expect(page.getByTestId('feed-photo-preview')).toBeVisible();
 }
 
@@ -40,7 +41,7 @@ async function returnToPreview(page: Page, fromGender = false) {
   await next.click();
   await expect(page.getByRole('group', { name: 'I’d like to meet', exact: true })).toBeVisible();
   await next.click();
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: t.en.profile.onb.skip, exact: true }).click();
 }
 
 async function editFromPreview(page: Page) {

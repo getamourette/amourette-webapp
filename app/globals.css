@@ -365,6 +365,35 @@
     color: var(--taupe);
   }
 
+  /* A problem the guest must notice: a blush block with a "!" badge.
+     See docs/decisions/2026-12-09-night-journey-shared-style.md. */
+  .night-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    border: 1px solid rgba(233, 185, 188, 0.55);
+    border-radius: 16px;
+    background: var(--bordeaux-warm);
+    padding: 14px 16px;
+    color: var(--cream);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .night-alert::before {
+    content: "!";
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--blush);
+    color: var(--bordeaux);
+    font: 700 14px/1 var(--font-figtree), system-ui, sans-serif;
+  }
+
   .night-input {
     width: 100%;
     border-radius: 14px;

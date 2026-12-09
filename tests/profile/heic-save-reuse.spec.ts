@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { test, expect, type Page } from '@playwright/test';
 import { mockPhotoOnboarding } from '../helpers/photo-onboarding-ui';
+import { t } from '../../lib/strings';
 
 // #278: a HEIC photo converted at selection is not sent or converted again at
 // the save. The backend is stubbed, no shared users; the real route is covered
@@ -32,7 +33,7 @@ async function onboardWithHeic(page: Page) {
   await page.getByRole('group', { name: 'I am', exact: true }).getByRole('button', { name: 'Woman', exact: true }).click();
   await page.getByRole('group', { name: 'I’d like to meet', exact: true }).getByRole('button', { name: 'Man', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: t.en.profile.onb.skip, exact: true }).click();
   const confirmation = page.getByTestId('onboarding-confirmation');
   for (const checkbox of await confirmation.getByRole('checkbox').all()) await checkbox.check();
   return { join: confirmation.getByRole('button', { name: 'Join tonight', exact: true }), uploads };

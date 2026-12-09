@@ -300,9 +300,7 @@ function Message({
 }) {
   return (
     <p
-      className={`rounded-2xl border border-champagne/15 bg-bordeaux px-4 py-3 text-sm text-taupe ${
-        center ? "mt-6 text-center" : ""
-      }`}
+      className={`night-alert ${center ? "mt-6" : ""}`}
     >
       {children}
     </p>
