@@ -79,9 +79,13 @@ test('navigation cancels pending gender advancement', async ({ page }) => {
   await page.clock.runFor(500);
   await expect(page.getByRole('heading', { name: 'Help people recognize you' })).toBeVisible();
   const next = page.getByRole('button', { name: 'Continue', exact: true });
+  // Continue ignores taps until the step it opened has appeared (#495). The
+  // paused clock also holds the enter animation: its fallback timer ends the wait.
   await next.dispatchEvent('click');
+  await page.clock.runFor(1000);
   await woman.dispatchEvent('click');
   await next.dispatchEvent('click');
+  await page.clock.runFor(1000);
   await page.getByRole('group', { name: 'I’d like to meet', exact: true }).getByRole('button', { name: 'Man', exact: true }).dispatchEvent('click');
   await next.dispatchEvent('click');
   await page.clock.runFor(500);
