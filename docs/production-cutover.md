@@ -890,7 +890,11 @@ once.
   projects since 2026-11-19; token refresh stays at 150 per five minutes per IP
   address. 300 covers a night of about 100 first-time guests behind one
   address with a margin of three. Raise it before a night expected above 250
-  guests, and confirm the value with the load test (#262).
+  guests. The load test (#262, `docs/reports/venue-night-load-test.md`)
+  measured the behavior on a local stack: exactly 300 accepted from a full
+  budget, then 429 and one new guest every 12 s; the guest sees the room's
+  retry screen and gets in on the automatic retry. The production value itself
+  is read in the dashboard, not by the test.
 - **CAPTCHA on anonymous sign-in (#376, SEC-013).** Deferred until the week
   after the first night, risk accepted on 2026-11-19 (`docs/decisions.md`).
   Until then the 300 per hour limit is the only brake on scripted anonymous

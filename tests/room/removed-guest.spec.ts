@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../lib/database.types";
 import { test, expect, type TestData, type TestIdentity } from "../helpers/fixtures";
 import { captureFolder } from "../helpers/text-overflow";
+import { t } from "../../lib/strings";
 
 // #517: a guest a founder removed for tonight is told plainly that they cannot
 // join this night again, without a reason and without a way back in.
@@ -42,7 +43,7 @@ test("a guest removed for tonight sees that they cannot join again, with no way 
   await expect(removed).toBeVisible();
   await expect(page.getByText("If you have any questions, speak to the bar staff.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Join/ })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Couldn’t load this page" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: t.en.room.errorTitle })).toHaveCount(0);
   expect(checkIns).toHaveLength(1);
   await page.screenshot({ path: `${captureFolder}/removed-guest-en.png`, scale: "css", animations: "disabled" });
 

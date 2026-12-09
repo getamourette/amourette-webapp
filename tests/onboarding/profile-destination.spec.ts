@@ -1,4 +1,5 @@
 import { test, expect } from "../helpers/fixtures";
+import { t } from '../../lib/strings';
 
 test("a completed profile enters only an explicitly supplied valid venue", async ({ data, contextFor }) => {
   const identity = await data.identity("Alice", "woman");
@@ -39,7 +40,7 @@ test("creating a profile without a venue returns home without checking in", asyn
   await page.getByRole("group", { name: "I am", exact: true }).getByRole("button", { name: "Woman", exact: true }).click();
   await page.getByRole("group", { name: "I’d like to meet", exact: true }).getByRole("button", { name: "Man", exact: true }).click();
   await next.click();
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: t.en.profile.onb.skip, exact: true }).click();
   await page.getByRole("checkbox", { name: "I’m 18 or older." }).check();
   await page.getByRole("checkbox", { name: /^I agree that Amourette/ }).check();
   // Publication includes staging and private output writes. Its successful

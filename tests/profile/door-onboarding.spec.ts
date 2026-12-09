@@ -35,7 +35,7 @@ async function reachConfirmation(page: Page) {
   await page.getByRole('group', { name: 'I am', exact: true }).getByRole('button', { name: 'Woman', exact: true }).click();
   await page.getByRole('group', { name: 'I’d like to meet', exact: true }).getByRole('button', { name: 'Man', exact: true }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: t.en.profile.onb.skip, exact: true }).click();
   const confirmation = page.getByTestId('onboarding-confirmation');
   for (const checkbox of await confirmation.getByRole('checkbox').all()) await checkbox.check();
   return confirmation.getByRole('button', { name: s.save, exact: true });

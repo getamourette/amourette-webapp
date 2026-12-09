@@ -262,7 +262,7 @@ for (const scenario of ['expired', 'new-night', 'paused', 'no-attendance', 'ende
       [{ id: crypto.randomUUID(), left_at: new Date().toISOString(), is_visible: true }] }));
     await page.goto(`/v/test-bar?reviewNight=${scenario === 'malformed' ? 'invalid' : nameIds.night}`);
     const expected = scenario === 'paused' ? 'The night is paused' : scenario === 'expired' || scenario === 'new-night' ? 'The night has ended' :
-      scenario === 'malformed' ? 'No night to join right now' : 'Back at the bar?';
+      scenario === 'malformed' ? t.en.room.closedTitle : 'Back at the bar?';
     await expect(page.getByRole('heading', { name: expected, exact: true })).toBeVisible();
     expect(checkIns).toBe(0);
   });

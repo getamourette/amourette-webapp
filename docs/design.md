@@ -919,11 +919,11 @@ pause and closure refer to the Amourette experience, not physical bar operations
 
 | State | Approved French title | Approved French body |
 | --- | --- | --- |
-| No open night | Pas de soirée ouverte pour le moment | Scanne le QR sur place pendant une soirée Amourette pour la rejoindre. |
+| No open night | Pas de soirée ouverte pour le moment | Scanne le QR du bar lors d’une soirée Amourette pour la rejoindre. |
 | Paused | La soirée est en pause | L’accès est en pause pour l’instant. Cette page se mettra à jour si la soirée reprend. |
 | Cancelled | La soirée est annulée | Tu n’apparais plus dans le bar pour cette soirée Amourette. |
 | Ended | La soirée est terminée | Les likes et les messages de ce soir ont disparu. Ton profil reste enregistré pour une prochaine fois. |
-| Load failure | Impossible de charger la soirée | Le chargement a échoué. Amourette réessaie tout seul dans un instant. [Réessayer] |
+| Load failure | Impossible de charger la soirée | La connexion a échoué. Amourette réessaie tout seul dans un instant. [Réessayer] |
 | Unknown link | Ce lien ne correspond à aucun bar | Scanne le QR affiché dans le bar pour rejoindre sa soirée Amourette. |
 
 | State | Approved English title/body | Approved Spanish title/body |
@@ -932,7 +932,7 @@ pause and closure refer to the Amourette experience, not physical bar operations
 | Paused | **The night is paused** Access is paused for now. This page will update if the night resumes. | **La noche está en pausa** El acceso está en pausa por ahora. Esta página se actualizará si la noche se reanuda. |
 | Cancelled | **The night is cancelled** You no longer appear in the bar for this Amourette night. | **La noche se ha cancelado** Ya no apareces en el bar en esta noche de Amourette. |
 | Ended | **The night has ended** Tonight’s likes and messages are gone. Your profile stays saved for next time. | **La noche ha terminado** Los «Me gusta» y los mensajes de esta noche han desaparecido. Tu perfil queda guardado para la próxima vez. |
-| Load failure | **Couldn’t load this page** Loading failed. Amourette tries again on its own in a moment. [Try again] | **No se ha podido cargar esta página** La carga ha fallado. Amourette lo vuelve a intentar solo en un momento. [Reintentar] |
+| Load failure | **Couldn’t load this page** The connection failed. Amourette tries again on its own in a moment. [Try again] | **No se ha podido cargar esta página** La conexión ha fallado. Amourette lo vuelve a intentar solo en un momento. [Reintentar] |
 | Unknown link | **This link doesn’t match any bar** Scan the QR displayed at the bar to join its Amourette night. | **Este enlace no corresponde a ningún bar** Escanea el QR que encontrarás en el bar para unirte a su noche de Amourette. |
 
 Refreshing refers to the browser action; no new retry button is introduced.
@@ -947,7 +947,7 @@ Copy is approved in all three languages and implemented in the current #43 branc
 | --- | --- | --- | --- |
 | Kicker (`matchKicker`) | Conversation ouverte | Conversation open | Conversación abierta |
 | Title (`matchTitle`) | C’est réciproque. | The feeling’s mutual. | Es mutuo. |
-| Body (`matchBody`) | Un mot pour vous retrouver dans le bar, quand tu veux. | A word to find each other in the bar, whenever you like. | Unas palabras para encontraros en el bar, cuando quieras. |
+| Body (`matchBody`) | Écris un mot ici d’abord. Si l’autre répond, vous voyez quand vous retrouver dans le bar. | Write a word here first. If they reply, you can decide when to meet in the bar. | Escribe unas palabras aquí primero. Si responde, ya veis cuándo encontraros en el bar. |
 | Primary action (`openChat`) | Écrire un message | Write a message | Escribir un mensaje |
 | Dismiss action (`matchDismiss`) | Retour à la soirée | Back to tonight | Volver a la noche |
 
@@ -964,7 +964,7 @@ Copy is approved in all three languages and implemented in the current #43 branc
 | Opening title (`chat.openerTitle`) | C’est réciproque. | The feeling’s mutual. | Es mutuo. |
 | Lifetime note (`chat.openerNote`) | Cette conversation reste ouverte jusqu’à la fin de la soirée. | This conversation stays open until the night ends. | Esta conversación sigue abierta hasta el final de la noche. |
 | Lifetime note with the end time (`chat.openerNoteUntil`, venue time zone, 24 h) | Cette conversation reste ouverte jusqu’à 02:00. | This conversation stays open until 02:00. | Esta conversación sigue abierta hasta las 02:00. |
-| Empty conversation (`chat.empty`) | Un mot pour vous repérer dans le bar ? | A word to spot each other in the bar? | ¿Unas palabras para encontraros en el bar? |
+| Empty conversation (`chat.empty`) | Un message ici avant d’aller vous parler ? | A quick message here before going to talk? | ¿Un mensaje aquí antes de ir a hablar? |
 | Return (`chat.backToRoom`) | Retour à la soirée | Back to tonight | Volver a la noche |
 | Send (`chat.send`) | Envoyer | Send | Enviar |
 | First suggestion | Tu es vers où dans le bar ? | Where are you in the bar? | ¿Dónde estás en el bar? |

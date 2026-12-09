@@ -23,8 +23,11 @@ read the landing met another vocabulary once inside.
   becomes "Conversation ouverte".
 - The end of the night uses the approved sentence: likes and messages are gone, the
   profile stays saved for next time. Never "everything is erased".
-- The conversation's empty state and suggestions invite a word to find each other in
-  the bar, without "first move".
+- The reveal and the conversation's empty state say to write first: "Écris un mot ici
+  d'abord. Si l'autre répond, vous voyez quand vous retrouver dans le bar." A guest can
+  get two mutual likes at the same moment, and nobody should walk up uninvited. It is
+  wording only: nothing in the product forces a message before meeting. The suggestions
+  stay questions, without "first move".
 
 **Kept as they were.**
 
