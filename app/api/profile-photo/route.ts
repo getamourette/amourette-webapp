@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import type { Json } from '@/lib/database.types';
 import { isBioLengthError, isRecord, isUuid } from '@/lib/input-validation';
-import { PHOTO_STAGING_BUCKET, PHOTO_SOURCE_BUCKET, PHOTO_ROUND_BUCKET, isPhotoCrop, type PhotoCrop } from '@/lib/photo-upload';
+import { PHOTO_STAGING_BUCKET, PHOTO_SOURCE_BUCKET, PHOTO_ROUND_BUCKET, isPhotoCrop, quantizePhotoCrop, type PhotoCrop } from '@/lib/photo-upload';
 import { MAX_PHOTO_REQUEST_BYTES } from '@/lib/server/photo-validation';
 import { preparePhoto, prepareRoundPhoto } from '@/lib/server/prepare-photo';
 import { claimPhotoUploadTicket, photoRequestUser, photoService } from '@/lib/server/photo-service';
@@ -104,6 +104,10 @@ export async function POST(request: Request) {
     if (state.error) return Response.json({}, { status: 503 });
     if (profileData ? state.data !== null || revision !== 0 : !state.data || state.data.revision !== revision) return Response.json({}, { status: 409 });
     mark('revision');
+    // The RPC recomputes the crop size from these exact values (#495).
+    if (crop) crop = quantizePhotoCrop(crop);
+    if (roundCrop) roundCrop = quantizePhotoCrop(roundCrop);
+    if (roundSourceCrop) roundSourceCrop = quantizePhotoCrop(roundSourceCrop);
     const prepared = await preparePhoto(file, crop, roundCrop, Boolean(fromVersion) || convertedSource);
     const preparedRound = roundSourceCrop ? await prepareRoundPhoto(prepared.source, roundSourceCrop) : undefined;
     mark('prepare');
