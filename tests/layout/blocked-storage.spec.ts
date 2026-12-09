@@ -34,6 +34,21 @@ test('with site data blocked, the home page renders instead of crashing', async 
   expect(errors).toEqual([]);
 });
 
+test('when storage keeps an old language but refuses the new one, the choice still applies', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('amourette-locale', 'en');
+    Storage.prototype.setItem = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+  });
+  const errors = collectErrors(page);
+  await page.goto('/');
+  // The landing footer's language buttons.
+  await expect(page.locator('button[lang="en"][aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('button[lang="fr"][aria-pressed]').click();
+  await expect(page.locator('button[lang="fr"][aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  expect(errors).toEqual([]);
+});
+
 test('with site data blocked, a room link does not crash the page', async ({ page }) => {
   await mockRoom(page, newRoom(), 'fr');
   await blockStorage(page);

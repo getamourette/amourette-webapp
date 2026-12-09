@@ -76,7 +76,7 @@ export function repeatedSpecs(paths, exists = existsSync) {
 
 // Files under app/ that run the full suite on purpose: the shell every page
 // shares. Every other file under app/ must be mapped in suitesFor.
-export const fullSuiteAreas = ['app/BrandLogo.tsx', 'app/LanguageSelector.tsx', 'app/apple-icon.png', 'app/favicon.ico', 'app/globals.css', 'app/icon.svg', 'app/layout.tsx',
+export const fullSuiteAreas = ['app/BrandLogo.tsx', 'app/LanguageSelector.tsx', 'app/apple-icon.png', 'app/favicon.ico', 'app/globals.css', 'app/global-error.tsx', 'app/icon.svg', 'app/layout.tsx',
   // Search and link-preview files every page inherits (#277).
   'app/opengraph-image.tsx', 'app/robots.ts', 'app/sitemap.ts'];
 

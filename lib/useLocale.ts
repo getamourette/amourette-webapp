@@ -8,7 +8,8 @@ const LOCALE_STORAGE_KEY = "amourette-locale";
 const LEGACY_LOCALE_STORAGE_KEY = "paramour-locale";
 const LOCALE_CHANGE_EVENT = "amourette-locale-change";
 
-// A choice made while storage is blocked still holds for this page (Z6-M2).
+// A choice storage refused to keep still holds for this page (Z6-M2): it wins
+// over an older stored value that the refused write could not replace.
 let chosenLocale: Locale | null = null;
 
 function storedLocale(): Locale | null {
@@ -16,7 +17,7 @@ function storedLocale(): Locale | null {
   const value =
     storageGet("localStorage", LOCALE_STORAGE_KEY) ??
     storageGet("localStorage", LEGACY_LOCALE_STORAGE_KEY);
-  return isLocale(value) ? value : chosenLocale;
+  return chosenLocale ?? (isLocale(value) ? value : null);
 }
 
 export function preferredLocale(fallback: Locale = browserLocale()): Locale {
@@ -24,9 +25,11 @@ export function preferredLocale(fallback: Locale = browserLocale()): Locale {
 }
 
 export function setPreferredLocale(locale: Locale) {
-  chosenLocale = locale;
   storageSet("localStorage", LOCALE_STORAGE_KEY, locale);
   storageRemove("localStorage", LEGACY_LOCALE_STORAGE_KEY);
+  // Kept in memory only when the write did not land, so a choice made in
+  // another tab still reaches this one through the storage event.
+  chosenLocale = storageGet("localStorage", LOCALE_STORAGE_KEY) === locale ? null : locale;
   window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
 }
 
