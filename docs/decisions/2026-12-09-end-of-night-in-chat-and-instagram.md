@@ -16,8 +16,12 @@ dates are announced, although the screen after leaving does (#617).
   title and sentence (`room.endedTitle`, `room.endedBody`) and "Back to home", in the
   neutral colour. The chat compares the match's end time with the phone's clock, with
   two minutes of slack for a clock that runs behind.
-- Any other closure (a block, a removed match) keeps the neutral "no longer
-  available" message, which never says why.
+- After the end the access rules no longer return the match, so a reloaded
+  conversation has no row to read. The tab therefore remembers, in `sessionStorage`,
+  the end time of each conversation it opened, and uses it only to choose that
+  sentence. Access to matches and messages is not changed.
+- Any other closure (a block, a removed match), and a conversation this tab never
+  opened, keep the neutral messages, which never say why.
 - The Instagram card of #617 is added under "Back to home" on the room's end-of-night
   screen and on the conversation's. No new copy.
 

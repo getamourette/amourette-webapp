@@ -91,6 +91,12 @@ PostgreSQL (`scripts/test-launch-next-event.mjs`), the built HTTP routes
 | `eject_from_venue(p_profile_id, p_venue_id, p_reason, p_note)` from Tonight | Unchanged server contract: admin session required; profile and venue UUIDs required; reason one of `harassment`, `fake_profile`, `underage`, `unsafe_behavior`, `other` (default in the dialog `unsafe_behavior`); note optional, at most 500 code points after trimming, empty sends nothing. Applies to the venue's active night only (waiting or live, before `closes_at`). The profile UUID comes from the founder's own `admin_photo_queue(p_night)` read, the venue UUID from the night being shown. | `private.is_admin()`, reason list and `private.valid_input_text` in SQL; repeated removal of the same person the same night updates the same audited row. The dialog checks the note bound before the request and holds one request at a time. A paused or ended night is refused by the server and shown as "This night is paused or over"; the row stays removable. `tests/admin/remove-for-tonight.spec.ts`. |
 | Participant search on Tonight | Free text, never sent anywhere: a case-insensitive substring filter on the first names already loaded. | Client only; an empty or unmatched search shows an explicit empty line. |
 
+### End of the night in a conversation (2026-12-09)
+
+| Input / boundary | Runtime contract | Enforcement and feedback |
+| --- | --- | --- |
+| Browser storage `amourette-chat-night-end:<match UUID>:v1` | Optional `sessionStorage` string: the end time of a conversation this tab has opened, as the ISO timestamp the server returned for that match. Read as "the night is over" only when it is at most 40 characters, parses to a finite date and that date, minus two minutes of slack for a slow phone clock, has passed. Written only after the server returned the match to this guest. | `app/chat/[matchId]/page.tsx` reads it only when the server returns no match. A missing, oversized or unparseable value, a future date, or storage that throws reads as "not over": the guest gets the existing neutral refusal. It changes one sentence on the screen and authorizes nothing: messages and the match stay behind the server's access rules. `tests/match-chat/night-end.spec.ts`. |
+
 ### Report someone from tonight (#482, 2026-11-24)
 
 | Input / boundary | Runtime contract | Enforcement and feedback |
