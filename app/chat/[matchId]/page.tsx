@@ -1289,7 +1289,7 @@ function MatchChat({ matchId }: { matchId: string }) {
               <Dialog.Content data-testid="chat-profile-dialog" aria-describedby={other.bio ? "chat-profile-bio" : undefined} className="night-panel fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-t-[2rem] p-6 opacity-0 translate-y-2 transition-[opacity,transform] duration-200 data-[state=open]:translate-y-0 data-[state=open]:opacity-100 motion-reduce:transform-none motion-reduce:transition-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(28rem,calc(100vw-3rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[2rem] sm:data-[state=open]:-translate-x-1/2 sm:data-[state=open]:-translate-y-1/2">
                 <Dialog.Close aria-label={s.closeProfile} className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full border border-cream/10 text-xl text-cream">×</Dialog.Close>
                 <ProfilePhoto profileId={other.id} src={other.photo_url} alt={publishedName(other.first_name, locale)} className="mx-auto mt-10 max-h-[65dvh] w-full rounded-xl object-contain" />
-                <Dialog.Title className="wordmark mt-5 break-all text-center text-3xl">{publishedName(other.first_name, locale)}</Dialog.Title>
+                <Dialog.Title className="wordmark mt-5 text-center text-3xl [overflow-wrap:anywhere]">{publishedName(other.first_name, locale)}</Dialog.Title>
                 {other.bio && <Dialog.Description id="chat-profile-bio" className="mx-auto mt-4 max-w-sm whitespace-pre-wrap [overflow-wrap:anywhere] text-center font-light leading-relaxed text-taupe">{other.bio}</Dialog.Description>}
                 <Dialog.Close className="night-button night-button-primary mt-7 w-full px-5 py-3">{s.backToConversation}</Dialog.Close>
               </Dialog.Content>
@@ -1325,13 +1325,13 @@ function MatchChat({ matchId }: { matchId: string }) {
               id="chat-overflow-menu"
               inert={!menuOpen}
               aria-hidden={!menuOpen}
-              className={`night-panel absolute right-0 z-50 mt-2 grid w-56 max-w-[calc(100vw-2rem)] origin-top-right gap-2 p-2 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
+              className={`night-panel absolute right-0 z-50 mt-2 grid max-h-[calc(100dvh-7rem)] w-56 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto overscroll-contain gap-2 p-2 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
                 menuOpen
                   ? "visible translate-y-0 scale-100 opacity-100"
                   : "invisible pointer-events-none -translate-y-1 scale-[0.96] opacity-0"
               }`}
             >
-                <p className="break-all whitespace-normal px-2 pt-1 font-label text-[10px] uppercase tracking-[0.2em] text-taupe">
+                <p className="whitespace-normal px-2 pt-1 font-label [overflow-wrap:anywhere] text-[10px] uppercase tracking-[0.2em] text-taupe">
                   {publishedName(other.first_name, locale)}
                 </p>
                 <button
@@ -1517,6 +1517,11 @@ function MatchChat({ matchId }: { matchId: string }) {
           </button>
         )}
 
+        {/* Above the field, never below: the form is anchored to the bottom,
+            so an error under the field would push it up mid-typing (#543). */}
+        {errorMsg && (
+          <p className="night-alert mx-auto mb-3 max-w-3xl">{errorMsg}</p>
+        )}
         {mePresent && otherPresent ? (
           // Row laid out as [leading slot] [field] [send]. The leading slot is
           // deliberately not rendered while there are no attachments (an empty
@@ -1560,9 +1565,6 @@ function MatchChat({ matchId }: { matchId: string }) {
           <p className="mx-auto max-w-3xl text-center text-sm font-light leading-relaxed text-taupe">
             {s.messagingPaused}
           </p>
-        )}
-        {errorMsg && (
-          <p className="night-alert mx-auto mt-3 max-w-3xl">{errorMsg}</p>
         )}
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           {announcement}
