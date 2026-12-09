@@ -119,7 +119,7 @@ test('optional bio labels localize; confirmation edits through the card and top 
     await expect(page.getByRole('button', { name: s.onb.continue, exact: true })).toBeDisabled();
     await bio.fill('');
   }
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: t.en.profile.onb.skip, exact: true }).click();
   const confirmation = page.getByTestId('onboarding-confirmation');
   await expect(confirmation.getByRole('button', { name: 'Recrop', exact: true })).toHaveCount(0);
   await expect(confirmation.locator('input[type=file]')).toHaveCount(0);
@@ -141,7 +141,7 @@ test('optional bio labels localize; confirmation edits through the card and top 
   expect(backBox!.y + backBox!.height).toBeLessThanOrEqual(cardBox!.y);
   await back.click();
   await expect(page.getByRole('textbox', { name: 'Bio (optional)' })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.getByRole('button', { name: t.en.profile.onb.skip, exact: true }).click();
   await card.focus();
   await expect(card).toBeFocused();
   await card.press('Enter');

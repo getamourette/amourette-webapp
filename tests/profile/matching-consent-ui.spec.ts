@@ -3,6 +3,7 @@ import { mockNameUi, nameUiState, nameIds } from '../helpers/name-ui-fixture';
 import { loadDraft, saveDraft } from '../../app/profile/draft';
 import { MATCHING_CONSENT_WORDING, purgeStoredMatchingAnswers } from '../../lib/matching-consent';
 import { matchingConsentStrings } from '../../lib/matching-consent-strings';
+import { t } from '../../lib/strings';
 
 test('drafts never persist matching answers or restore historic agreement', () => {
   const records = new Map<string,string>();
@@ -46,7 +47,7 @@ test('final onboarding requires two separate confirmations and an information li
   await page.getByRole('dialog').getByRole('button',{name:'Next',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();
   await page.getByRole('group',{name:'I am',exact:true}).getByRole('button',{name:'Woman',exact:true}).click();
-  await page.getByRole('group',{name:'I’d like to meet',exact:true}).getByRole('button',{name:'Man',exact:true}).click();await next.click();await page.getByRole('button',{name:'Skip',exact:true}).click();
+  await page.getByRole('group',{name:'I’d like to meet',exact:true}).getByRole('button',{name:'Man',exact:true}).click();await next.click();await page.getByRole('button',{name: t.en.profile.onb.skip,exact:true}).click();
   const join=page.getByRole('button',{name:'Join tonight',exact:true});
   await expect(page.getByRole('checkbox')).toHaveCount(2);
   for (const locale of ['en','fr','es'] as const) {
