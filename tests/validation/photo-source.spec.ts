@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import { test, expect } from '../helpers/fixtures';
+import { quantizePhotoCrop } from '../../lib/photo-upload';
 
 test('source is owner-only even after matching; recrops reuse it and await moderation', async ({ data, request }) => {
   const owner = await data.identity('RecropOwner');
@@ -90,7 +91,9 @@ test('independent round pixels stay versioned with the portrait through moderati
   const first=await created.json();
   const firstVersion=await data.service.from('photo_versions').select('path,round_path,round_source_crop,round_side,source_path').eq('id',first.id).single();
   expect(firstVersion.error).toBeNull();
-  expect(firstVersion.data!.round_source_crop).toEqual(roundSourceCrop);
+  // Stored as sized: rounded to a millionth of a percent, like the SQL check (#495).
+  expect(firstVersion.data!.round_source_crop).toEqual(quantizePhotoCrop(roundSourceCrop));
+  expect(firstVersion.data!.round_source_crop).toEqual({x:0,y:0,width:33.333333,height:50});
   expect(firstVersion.data!.round_side).toBe(400);
   const downloadRound=(key:string)=>peerClient.storage.from('profile-photo-rounds').download(key,{cacheNonce:randomUUID()},{cache:'no-store'});
   expect((await downloadRound(firstVersion.data!.round_path!)).error).toBeTruthy();
@@ -121,5 +124,5 @@ test('independent round pixels stay versioned with the portrait through moderati
   expect((await downloadRound(firstVersion.data!.round_path!)).error).toBeTruthy();
   const reopened=await request.get(`/api/profile-photo/source?version=${next.id}&revision=3`,{headers});
   expect(reopened.ok()).toBeTruthy();
-  expect(JSON.parse(reopened.headers()['x-photo-round-source-crop'])).toEqual(changedRound);
+  expect(JSON.parse(reopened.headers()['x-photo-round-source-crop'])).toEqual(quantizePhotoCrop(changedRound));
 });
