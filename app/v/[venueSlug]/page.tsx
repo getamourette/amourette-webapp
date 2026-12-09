@@ -814,6 +814,16 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         setJustLeftVenue(false);
         setEntryEligible(false);
 
+        // The participant's own profile reads need only the session: start
+        // them beside the venue lookup instead of after it (#640). Awaited
+        // below; an early exit must not leave an unhandled rejection.
+        const ownReads = Promise.all([
+          loadProfileById(user.id, signal),
+          supabase.from("profile_private").select("adult_confirmed_at")
+            .eq("id", user.id).abortSignal(signal).maybeSingle(),
+        ]);
+        ownReads.catch(() => undefined);
+
         // Participants cannot list venues: the slug in the URL is the only
         // way to resolve one (SEC-001).
         const { data: venueRow, error: venueError } = await supabase
@@ -825,23 +835,26 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           setStatus("notfound");
           return;
         }
-        const { error: scanError } = await supabase.rpc("record_venue_scan", {
+        // The scan is recorded while the night is read, one round trip
+        // instead of two. Both are awaited together below: as before, the scan
+        // is settled before this entry goes anywhere (onboarding, a closed
+        // night, check-in), so no scan is lost to a redirect and the night
+        // report keeps scan before arrival (#640).
+        const scan = supabase.rpc("record_venue_scan", {
           p_venue_id: venueRow.id,
-        }).abortSignal(signal);
-        if (scanError) {
-          console.warn("Could not record venue scan", scanError);
-        }
-        if (signal.aborted) return;
+        }).abortSignal(signal).then(({ error: scanError }) => {
+          if (scanError) console.warn("Could not record venue scan", scanError);
+        });
 
         setVenue(venueRow);
 
         // Resolve the participant lifecycle before asking anyone to create a
         // profile. A closed venue is a dead end; waiting/live are the only
         // states that should continue into onboarding and check-in.
-        const { data: nightRows, error: nightStateError } = await supabase.rpc(
-          "venue_night_state",
-          { p_venue_id: venueRow.id }
-        ).abortSignal(signal);
+        const [{ data: nightRows, error: nightStateError }] = await Promise.all([
+          supabase.rpc("venue_night_state", { p_venue_id: venueRow.id }).abortSignal(signal),
+          scan,
+        ]);
         if (nightStateError) throw nightStateError;
         if (signal.aborted) return;
         const openNight = nightRows?.find(
@@ -895,20 +908,14 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         }
 
         const profilePath = `/profile?venue=${encodeURIComponent(venueSlug)}`;
-        const myProfile = await loadProfileById(user.id);
+        const [myProfile, { data: privateProfile, error: privateError }] = await ownReads;
         if (signal.aborted) return;
         if (!myProfile) {
           router.replace(profilePath);
           return;
         }
 
-        const { data: privateProfile, error: privateError } = await supabase
-          .from("profile_private")
-          .select("adult_confirmed_at")
-          .eq("id", user.id)
-          .abortSignal(signal).maybeSingle();
         if (privateError) throw privateError;
-        if (signal.aborted) return;
         if (!privateProfile?.adult_confirmed_at) {
           router.replace(profilePath);
           return;
