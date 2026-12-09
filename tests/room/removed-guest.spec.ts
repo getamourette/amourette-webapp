@@ -55,7 +55,7 @@ test("a guest removed for tonight sees that they cannot join again, with no way 
   await page.reload();
   await page.getByRole("button", { name: "Rejoindre la soirée", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Tu ne peux plus rejoindre cette soirée" })).toBeVisible();
-  await expect(page.getByText("Pour toute question, adresse-toi au staff du bar.")).toBeVisible();
+  await expect(page.getByText("Si tu as une question, parle à l’équipe du bar.")).toBeVisible();
   await page.screenshot({ path: `${captureFolder}/removed-guest-fr.png`, scale: "css", animations: "disabled" });
 
   const presence = await data.service.from("presence").select("id").eq("profile_id", bob.id)

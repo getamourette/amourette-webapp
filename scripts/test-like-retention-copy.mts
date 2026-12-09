@@ -15,8 +15,8 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 // A sentence that names likes and says they are kept, preserved or survive a pause.
 const keptLikes = [
   /\blikes?\b[^.]*\b(kept|preserved|not deleted|does not delete|retained)\b/i,
-  /\bJ’aime\b[^.]*\b(conservés|préservés)\b/i,
-  /\blikes\b[^.]*\b(conservés|ne les supprime pas)\b/i,
+  /\bJ’aime\b[^.]*\b(conservés|préservés|gardés)\b/i,
+  /\blikes\b[^.]*\b(conservés|gardés|ne les supprime pas)\b/i,
   /«Me gusta»[^.]*\bse conservan\b/i,
   /\blikes\b[^.]*\b(se conservan|no los elimina)\b/i,
   /Existing interactions are preserved/i,
@@ -33,7 +33,7 @@ function assertNoKeptLikes(label: string, text: string) {
 // profile screen each say that unmatched likes are cleared.
 const cleared: Record<string, RegExp> = {
   en: /likes that (aren’t|weren’t) mutual (are|have been) cleared/i,
-  fr: /J’aime non réciproques (sont|ont été) effacés/i,
+  fr: /(J’aime|likes) non réciproques (sont|ont été) effacés/i,
   es: /«Me gusta» no correspondidos (se borran|se han borrado)/i,
 };
 for (const locale of SUPPORTED_LOCALES) {
@@ -61,6 +61,7 @@ assert.match(roomActions, /close: "Pause the room\.[^"]*like[^"]*not mutual is c
 for (const old of [
   "Your likes, matches and conversations are kept until the night ends.",
   "Tes J’aime, matchs et conversations sont conservés jusqu’à la fin de la soirée.",
+  "Tes likes et tes conversations sont gardés jusqu’à la fin de la soirée.",
   "Tus «Me gusta», matches y conversaciones se conservan hasta el final de la noche.",
   "Likes, matches and conversations are deleted at the definitive end of the night; a temporary pause does not delete them.",
   "Les likes, matchs et conversations sont supprimés à la fin définitive de la soirée ; une pause temporaire ne les supprime pas.",

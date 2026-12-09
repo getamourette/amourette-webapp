@@ -112,12 +112,12 @@ test('consent polls preserve the viewed card and close likes when verification f
   holdFeed = false; releaseFeed!();
   await expect(feed).toHaveAttribute('aria-busy', 'false');
   expect(await feed.evaluate(el => el.scrollTop)).toBe(position);
-  await expect(page.getByRole('button', { name: 'A new profile to discover ↓', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Someone just arrived ↓', exact: true })).toHaveCount(0);
 
   failFeed = true;
   await page.evaluate(() => window.dispatchEvent(new Event('amourette-photo-refresh')));
   await expect(page.getByRole('button', { name: 'Check again', exact: true })).toBeVisible();
-  await expect(page.getByText('We couldn’t refresh the room right now. Try again in a moment.', { exact: true })).toBeVisible();
+  await expect(page.getByText('We couldn’t refresh the page right now. Try again in a moment.', { exact: true })).toBeVisible();
   await expect(feed).toBeVisible();
   await expect(secondCard.getByRole('button', { name: 'Like', exact: true })).toBeDisabled();
   await secondCard.dispatchEvent('click'); await secondCard.dispatchEvent('click');

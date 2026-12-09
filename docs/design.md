@@ -646,7 +646,10 @@ Buttons, tags, the ♥, reveal CTAs = pill.
   A match names the mutual interest that unlocks a conversation. French supporting
   reveal copy and action labels were approved on 2026-09-11 and are recorded below.
   EN/ES equivalents are also approved in the match-reveal table and implemented
-  in the current #43 branch.
+  in the current #43 branch. Since 2026-12-09 (#616) the night screens follow
+  `docs/voice.md`: sentences say a like is mutual and a conversation opens, and
+  "match" stays only on the small counter badge. The tables below carry the
+  current wording; see `docs/decisions/2026-12-09-night-journey-copy-follows-voice.md`.
 - **French venue, presence and visibility vocabulary (#43, approved 2026-09-09):**
   use "bar" (or its name) for the physical venue, "soirée" for the Amourette
   experience and participant navigation, and "sur place" for presence. Arrival
@@ -779,7 +782,7 @@ The venue name and optional city stay dynamic, not fixed copy.
 | Threshold status | Soirée en cours | Night in progress | Noche en curso |
 | Threshold reassurance | Tes J’aime restent secrets, sauf si c’est réciproque. | Your likes stay private unless the feeling is mutual. | Tus «Me gusta» son secretos, salvo cuando el interés es mutuo. |
 | First-discovery title | Quelqu’un te plaît ? | Someone caught your eye? | ¿Te gusta alguien? |
-| First-discovery explanation | Appuie sur le cœur pour dire « J’aime ». Si c’est réciproque, vous avez un match et une conversation s’ouvre. Sinon, ton J’aime reste secret. | Tap the heart to like someone. If the feeling’s mutual, you match and a conversation opens. Otherwise, your like stays private. | Pulsa el corazón para decir «Me gusta». Si el interés es mutuo, tenéis un match y se abre una conversación. Si no, tu «Me gusta» sigue siendo secreto. |
+| First-discovery explanation | Appuie sur le cœur pour envoyer un like. Si c’est réciproque, une conversation s’ouvre. Sinon, personne ne le sait. | Tap the heart to send a like. If it’s mutual, a conversation opens. Otherwise, no one knows. | Pulsa el corazón para dar «Me gusta». Si es mutuo, se abre una conversación. Si no, nadie lo sabe. |
 | First-discovery dismissal | Compris | Got it | Entendido |
 
 ### Approved pre-launch waiting copy (#43, 2026-09-09)
@@ -791,10 +794,10 @@ not a fixed count. Preserve existing singular/plural handling and launch rules.
 | Element | Approved French copy | Approved English copy | Approved Spanish copy |
 | --- | --- | --- | --- |
 | Waiting count | {count} personne(s) en attente | {count} person/people waiting | {count} persona(s) esperando |
-| Title | La soirée se prépare. | Getting ready to start. | La noche se prepara. |
-| Body | Tu as bien rejoint la soirée. Tu pourras découvrir qui est là et envoyer des J’aime dès son lancement. | You’re in. Once the night starts, you can see who’s here and send likes. | Ya te has unido a la noche. Cuando empiece, podrás ver quién está aquí y dar «Me gusta». |
+| Title | Ça commence bientôt. | Starting soon. | Empieza pronto. |
+| Body | C’est bon, tu es là. Dès l’ouverture, tu verras qui participe et tu pourras envoyer des likes. | You’re in. Once it opens, you’ll see who’s taking part and you can send likes. | Listo, ya estás aquí. En cuanto abra, verás quién participa y podrás dar «Me gusta». |
 | Guaranteed launch | Début au plus tard à {time} | Starting by {time} at the latest | Empezamos como muy tarde a las {time} |
-| Earlier launch | Elle peut commencer plus tôt si assez de personnes ont rejoint la soirée. | It may start earlier if enough people have joined. | Puede empezar antes si se han unido suficientes personas. |
+| Earlier launch | On ouvre plus tôt dès qu’il y a assez de monde sur place. | We open earlier as soon as enough people are here. | Abrimos antes en cuanto haya suficiente gente aquí. |
 
 The count row describes singular/plural variants; do not display literal
 parentheses or slashes. Shared bio/email-card copy is tracked below.
@@ -828,13 +831,13 @@ occupancy. An unreadable count uses the neutral `live` variant.
 
 | Element | Approved French copy | Approved English copy | Approved Spanish copy |
 | --- | --- | --- | --- |
-| Alone title | C’est calme sur Amourette. | It’s quiet on Amourette. | Todo está tranquilo en Amourette. |
-| Alone body | Il n’y a personne d’autre sur Amourette dans ce bar pour le moment. | No one else is on Amourette at this bar right now. | De momento, no hay nadie más en Amourette en este bar. |
-| Emptied title | C’est plus calme sur Amourette. | It’s quieter on Amourette. | Ahora hay más calma en Amourette. |
-| Emptied body | Il n’y a plus d’autre personne sur Amourette ici pour le moment. | For now, there’s no one else on Amourette here. | De momento, ya no hay nadie más en Amourette aquí. |
-| Live/no-discovery title | Personne à découvrir pour le moment. | No profiles available right now. | No hay perfiles disponibles por ahora. |
-| Live/no-discovery body | De nouveaux profils peuvent apparaître au fil de la soirée. | New profiles may appear as the night goes on. | Pueden aparecer nuevos perfiles a lo largo de la noche. |
-| Last profile disappears | Il n’y a plus de profil à afficher pour le moment. | No more profiles to show right now. | Por ahora, no quedan perfiles para mostrar. |
+| Alone title | C’est calme pour l’instant. | It’s quiet for now. | Todo está tranquilo por ahora. |
+| Alone body | Personne d’autre ne participe dans ce bar pour le moment. | No one else is taking part at this bar right now. | De momento, nadie más participa en este bar. |
+| Emptied title | C’est plus calme maintenant. | It’s quieter now. | Ahora hay más calma. |
+| Emptied body | Il n’y a plus personne d’autre dans la soirée pour le moment. | For now, no one else is taking part tonight. | De momento, ya no hay nadie más en la noche. |
+| Live/no-discovery title | Personne à afficher pour l’instant. | No one to show right now. | Nadie que mostrar por ahora. |
+| Live/no-discovery body | D’autres personnes peuvent arriver au fil de la soirée. | More people may arrive as the night goes on. | Pueden llegar más personas a lo largo de la noche. |
+| Last profile disappears | Plus personne à afficher pour le moment. | No one else to show right now. | Por ahora, no queda nadie más que mostrar. |
 | Profile available during email entry | Un nouveau profil est disponible. Découvrir | A new profile is available. Take a look | Hay un nuevo perfil disponible. Ver perfil |
 | Shared-card kicker | En attendant | Meanwhile | Mientras tanto |
 
@@ -857,14 +860,14 @@ action distinguish the selected state. Counts and participant names are dynamic.
 | Accessible undo | Retirer mon J’aime pour {name} | Unlike {name} | Quitar mi «Me gusta» del perfil de {name} |
 | Presence count | {count} sur place | {count} here now | {count} aquí ahora |
 | Match count | {count} match(s) | {count} match/matches | {count} match/matches |
-| Recent check-in badge | Vient de rejoindre la soirée | Just joined | Acaba de unirse |
-| Newly available profile cue | Un nouveau profil à découvrir ↓ | A new profile to discover ↓ | Un nuevo perfil por descubrir ↓ |
+| Recent check-in badge | Vient d’arriver | Just arrived | Acaba de llegar |
+| Newly available profile cue | Quelqu’un vient d’arriver ↓ | Someone just arrived ↓ | Alguien acaba de llegar ↓ |
 | Overflow menu name | Options de la soirée | Night options | Opciones de la noche |
 | Edit profile | Modifier mon profil | Edit my profile | Editar mi perfil |
 | Hide profile | Masquer mon profil | Hide my profile | Ocultar mi perfil |
 | Leave | Quitter la soirée | Leave | Salir |
-| Like failure | Ton J’aime n’a pas pu être enregistré. Réessaie. | Your like couldn’t be saved. Try again. | No se ha podido guardar tu «Me gusta». Inténtalo de nuevo. |
-| Unlike failure | Ton J’aime n’a pas pu être retiré. Réessaie. | Your like couldn’t be removed. Try again. | No se ha podido quitar tu «Me gusta». Inténtalo de nuevo. |
+| Like failure | Ton like n’a pas pu être envoyé. Réessaie. | Your like couldn’t be sent. Try again. | No se ha podido enviar tu «Me gusta». Inténtalo de nuevo. |
+| Unlike failure | Ton like n’a pas pu être retiré. Réessaie. | Your like couldn’t be removed. Try again. | No se ha podido quitar tu «Me gusta». Inténtalo de nuevo. |
 
 The heart symbols represent the existing button icons, not duplicate characters
 to add to dictionary labels. Localize singular/plural counts without literal
@@ -882,12 +885,12 @@ appears above the leave confirmation.
 | Element | Approved French copy | Approved English copy | Approved Spanish copy |
 | --- | --- | --- | --- |
 | Hidden title | Ton profil est masqué | Your profile is hidden | Tu perfil está oculto |
-| Hidden body | Ton profil n’est plus proposé aux autres, et tu ne peux plus parcourir les profils. Tu restes compté·e sur place et tes conversations restent accessibles. Les J’aime non réciproques ont été effacés. | Your profile is no longer shown in discovery, and you can’t browse other profiles. You’re still checked in, and your conversations remain available. Likes that weren’t mutual have been cleared. | Tu perfil ya no se muestra entre los perfiles disponibles y tú tampoco puedes explorar los demás. Sigues contando como presente y tus conversaciones siguen disponibles. Los «Me gusta» no correspondidos se han borrado. |
+| Hidden body | Tu n’apparais plus dans le bar et tu ne vois plus les autres profils. Tu restes sur place et tes conversations restent ouvertes. Les likes non réciproques ont été effacés. | You no longer appear in the bar, and you can’t see other profiles. You’re still here, and your conversations stay open. Likes that weren’t mutual have been cleared. | Ya no apareces en el bar y no ves los demás perfiles. Sigues aquí y tus conversaciones siguen abiertas. Los «Me gusta» no correspondidos se han borrado. |
 | Resume discovery | Rendre mon profil visible | Make my profile visible | Hacer visible mi perfil |
 | Leave action | Quitter la soirée | Leave | Salir |
 | Leave-confirmation title | Quitter la soirée ? | Leave? | ¿Salir? |
-| Leave-confirmation body | Ton profil ne sera plus proposé et tu ne seras plus compté·e sur place. L’envoi de messages sera mis en pause. | Your profile will no longer appear in discovery, and you’ll no longer count as here. Messaging will be paused. | Tu perfil dejará de mostrarse entre los perfiles disponibles y ya no contarás como presente. El envío de mensajes quedará en pausa. |
-| Retention explanation | Tes matchs et conversations sont conservés jusqu’à la fin de la soirée. Les J’aime non réciproques sont effacés. | Your matches and conversations are kept until the night ends. Likes that aren’t mutual are cleared. | Tus matches y conversaciones se conservan hasta el final de la noche. Los «Me gusta» no correspondidos se borran. |
+| Leave-confirmation body | Tu n’apparaîtras plus dans le bar et les messages seront mis en pause. | You’ll no longer appear in the bar, and messaging will be paused. | Dejarás de aparecer en el bar y los mensajes quedarán en pausa. |
+| Retention explanation | Tes conversations sont gardées jusqu’à la fin de la soirée. Les likes non réciproques sont effacés. | Your conversations are kept until the night ends. Likes that aren’t mutual are cleared. | Tus conversaciones se conservan hasta el final de la noche. Los «Me gusta» no correspondidos se borran. |
 | Stay action | Rester | Stay | Quedarme |
 
 ### Approved departure and return copy (#43, FR 2026-09-09; EN/ES 2026-09-11)
@@ -900,9 +903,9 @@ presence rather than assuming that reopening a page proves arrival at the bar.
 | Element | Approved French copy | Approved English copy | Approved Spanish copy |
 | --- | --- | --- | --- |
 | After leaving: title | Tu as quitté la soirée | You’ve left | Has salido |
-| After leaving: body | Tu n’es plus compté·e sur place et l’envoi de messages est en pause. Tes matchs et conversations sont conservés jusqu’à la fin de la soirée ; les J’aime non réciproques ont été effacés. | You’re no longer checked in, and messaging is paused. Your matches and conversations are kept until the night ends; likes that weren’t mutual have been cleared. | Ya no cuentas como presente y el envío de mensajes está en pausa. Tus matches y conversaciones se conservan hasta el final de la noche; los «Me gusta» no correspondidos se han borrado. |
-| Return: title | De retour sur place ? | Back at the bar? | ¿De vuelta en el bar? |
-| Return: body | Rejoins la soirée pour être à nouveau compté·e sur place. Tes conversations pourront reprendre si vous êtes tous les deux présents avant la fin de la soirée. | Join again to check back in. Your conversations can resume if you’re both here before the night ends. | Vuelve a unirte para contar de nuevo como presente. Tus conversaciones podrán continuar si ambas personas están aquí antes de que termine la noche. |
+| After leaving: body | Tu n’apparais plus dans le bar et les messages sont en pause. Tes conversations sont gardées jusqu’à la fin de la soirée ; les likes non réciproques ont été effacés. | You no longer appear in the bar, and messaging is paused. Your conversations are kept until the night ends; likes that weren’t mutual have been cleared. | Ya no apareces en el bar y los mensajes están en pausa. Tus conversaciones se conservan hasta el final de la noche; los «Me gusta» no correspondidos se han borrado. |
+| Return: title | De retour au bar ? | Back at the bar? | ¿De vuelta en el bar? |
+| Return: body | Rejoins la soirée pour réapparaître dans le bar. Tes conversations pourront reprendre dès que vous êtes de nouveau sur place avant la fin. | Join again to reappear in the bar. Your conversations can resume once you’re both back here before the night ends. | Vuelve a unirte para aparecer de nuevo en el bar. Tus conversaciones podrán continuar en cuanto volváis a estar aquí antes del final. |
 | Rejoin action | Rejoindre la soirée | Join tonight | Unirme a la noche |
 | Home action | Retour à l’accueil | Back to home | Volver al inicio |
 | Leave failure | Impossible de quitter la soirée. Réessaie. | Couldn’t leave. Try again. | No se ha podido salir. Inténtalo de nuevo. |
@@ -916,20 +919,20 @@ pause and closure refer to the Amourette experience, not physical bar operations
 
 | State | Approved French title | Approved French body |
 | --- | --- | --- |
-| No open night | Pas de soirée ouverte pour le moment | Scanne le QR du bar lors d’une soirée Amourette pour la rejoindre. |
-| Paused | La soirée est en pause | L’accès à cette soirée est temporairement suspendu. Cette page se mettra à jour si elle reprend. |
-| Cancelled | La soirée est annulée | Tu n’es plus compté·e sur place pour cette soirée Amourette. |
-| Ended | La soirée est terminée | Les J’aime, matchs et conversations de cette soirée ne sont plus disponibles. Ton profil reste enregistré. |
-| Load failure | Impossible de charger la soirée | La connexion a échoué. Amourette réessaie tout seul dans un instant. [Réessayer] |
+| No open night | Pas de soirée ouverte pour le moment | Scanne le QR sur place pendant une soirée Amourette pour la rejoindre. |
+| Paused | La soirée est en pause | L’accès est en pause pour l’instant. Cette page se mettra à jour si la soirée reprend. |
+| Cancelled | La soirée est annulée | Tu n’apparais plus dans le bar pour cette soirée Amourette. |
+| Ended | La soirée est terminée | Les likes et les messages de ce soir ont disparu. Ton profil reste enregistré pour une prochaine fois. |
+| Load failure | Impossible de charger la soirée | Le chargement a échoué. Amourette réessaie tout seul dans un instant. [Réessayer] |
 | Unknown link | Ce lien ne correspond à aucun bar | Scanne le QR affiché dans le bar pour rejoindre sa soirée Amourette. |
 
 | State | Approved English title/body | Approved Spanish title/body |
 | --- | --- | --- |
 | No open night | **No night to join right now** Scan the bar’s QR during an Amourette night to join. | **No hay ninguna noche de Amourette disponible ahora** Escanea el QR del bar durante una noche de Amourette para unirte. |
-| Paused | **The night is paused** Access to this night is temporarily suspended. This page will update if the night resumes. | **La noche está en pausa** El acceso a esta noche está suspendido temporalmente. Esta página se actualizará si se reanuda. |
-| Cancelled | **The night is cancelled** You’re no longer checked in for this Amourette night. | **La noche se ha cancelado** Ya no cuentas como presente en esta noche de Amourette. |
-| Ended | **The night has ended** Likes, matches and conversations from this night are no longer available. Your profile is still saved. | **La noche ha terminado** Los «Me gusta», matches y conversaciones de esta noche ya no están disponibles. Tu perfil sigue guardado. |
-| Load failure | **Couldn’t load this page** The connection failed. Amourette tries again on its own in a moment. [Try again] | **No se ha podido cargar esta página** La conexión ha fallado. Amourette lo vuelve a intentar solo en un momento. [Reintentar] |
+| Paused | **The night is paused** Access is paused for now. This page will update if the night resumes. | **La noche está en pausa** El acceso está en pausa por ahora. Esta página se actualizará si la noche se reanuda. |
+| Cancelled | **The night is cancelled** You no longer appear in the bar for this Amourette night. | **La noche se ha cancelado** Ya no apareces en el bar en esta noche de Amourette. |
+| Ended | **The night has ended** Tonight’s likes and messages are gone. Your profile stays saved for next time. | **La noche ha terminado** Los «Me gusta» y los mensajes de esta noche han desaparecido. Tu perfil queda guardado para la próxima vez. |
+| Load failure | **Couldn’t load this page** Loading failed. Amourette tries again on its own in a moment. [Try again] | **No se ha podido cargar esta página** La carga ha fallado. Amourette lo vuelve a intentar solo en un momento. [Reintentar] |
 | Unknown link | **This link doesn’t match any bar** Scan the QR displayed at the bar to join its Amourette night. | **Este enlace no corresponde a ningún bar** Escanea el QR que encontrarás en el bar para unirte a su noche de Amourette. |
 
 Refreshing refers to the browser action; no new retry button is introduced.
@@ -942,9 +945,9 @@ Copy is approved in all three languages and implemented in the current #43 branc
 
 | Element | French | English | Spanish |
 | --- | --- | --- | --- |
-| Kicker (`matchKicker`) | Un match | A match | Un match |
+| Kicker (`matchKicker`) | Conversation ouverte | Conversation open | Conversación abierta |
 | Title (`matchTitle`) | C’est réciproque. | The feeling’s mutual. | Es mutuo. |
-| Body (`matchBody`) | Un premier message pour vous retrouver ? | A first message to meet up? | ¿Un primer mensaje para encontraros? |
+| Body (`matchBody`) | Un mot pour vous retrouver dans le bar, quand tu veux. | A word to find each other in the bar, whenever you like. | Unas palabras para encontraros en el bar, cuando quieras. |
 | Primary action (`openChat`) | Écrire un message | Write a message | Escribir un mensaje |
 | Dismiss action (`matchDismiss`) | Retour à la soirée | Back to tonight | Volver a la noche |
 
@@ -959,18 +962,18 @@ Copy is approved in all three languages and implemented in the current #43 branc
 | Element | French | English | Spanish |
 | --- | --- | --- | --- |
 | Opening title (`chat.openerTitle`) | C’est réciproque. | The feeling’s mutual. | Es mutuo. |
-| Lifetime note (`chat.openerNote`) | Cette conversation est disponible jusqu’à la fin de la soirée. | This conversation is available until the night ends. | Esta conversación está disponible hasta el final de la noche. |
-| Lifetime note with the end time (`chat.openerNoteUntil`, venue time zone, 24 h) | Cette conversation est disponible jusqu’à 02:00, à la fin de la soirée. | This conversation is available until 02:00, when the night ends. | Esta conversación está disponible hasta las 02:00, cuando termina la noche. |
-| Empty conversation (`chat.empty`) | Aucun message pour l’instant. Envie de faire le premier pas ? | No messages yet. Feel like making the first move? | Aún no hay mensajes. ¿Te apetece dar el primer paso? |
+| Lifetime note (`chat.openerNote`) | Cette conversation reste ouverte jusqu’à la fin de la soirée. | This conversation stays open until the night ends. | Esta conversación sigue abierta hasta el final de la noche. |
+| Lifetime note with the end time (`chat.openerNoteUntil`, venue time zone, 24 h) | Cette conversation reste ouverte jusqu’à 02:00. | This conversation stays open until 02:00. | Esta conversación sigue abierta hasta las 02:00. |
+| Empty conversation (`chat.empty`) | Un mot pour vous repérer dans le bar ? | A word to spot each other in the bar? | ¿Unas palabras para encontraros en el bar? |
 | Return (`chat.backToRoom`) | Retour à la soirée | Back to tonight | Volver a la noche |
 | Send (`chat.send`) | Envoyer | Send | Enviar |
-| First suggestion | Tu es où dans le bar ? | Where are you in the bar? | ¿Dónde estás en el bar? |
-| Second suggestion | On se retrouve près du bar ? | Want to meet by the bar? | ¿Nos vemos junto a la barra? |
-| Third suggestion | Je viens te dire bonjour ? | Shall I come say hi? | ¿Me acerco a saludarte? |
+| First suggestion | Tu es vers où dans le bar ? | Where are you in the bar? | ¿Dónde estás en el bar? |
+| Second suggestion | On se retrouve près du comptoir ? | Want to meet by the bar? | ¿Nos vemos junto a la barra? |
+| Third suggestion | Je passe te dire bonsoir ? | Shall I come say hi? | ¿Me acerco a saludarte? |
 
 Explicitly attach the time limit to the conversation. The proposed "Pour ce soir"
 under the reciprocal-interest title could instead imply that the interest itself
-expires. The empty state invites a first move without pressure, and the suggestions
+expires. The empty state invites a first word without pressure, and the suggestions
 help participants find each other in person. Selecting a suggestion fills the draft;
 the participant still chooses whether to send it. Preserve that behavior and existing
 night-scoped access, messaging availability and retention rules.
@@ -985,10 +988,10 @@ for this block without a separate presentation. Implemented in the current #43 b
 | Loading (`chat.loading`) | Ouverture de la conversation… | Opening the conversation… | Abriendo la conversación… |
 | Other participant present (`chat.presence`) | Sur place | Here now | Aquí ahora |
 | Other participant departed (`chat.departed`) | A quitté la soirée | Has left | Ha salido |
-| Messaging paused (`chat.messagingPaused`) | L’envoi de messages est en pause. Vous pourrez reprendre si vous êtes à nouveau tous les deux sur place avant la fin de la soirée. | Messaging is paused. You can resume if you’re both back here before the night ends. | El envío de mensajes está en pausa. Podréis continuar si volvéis a estar aquí los dos antes de que termine la noche. |
+| Messaging paused (`chat.messagingPaused`) | Les messages sont en pause. La conversation reprend dès que vous êtes de nouveau sur place avant la fin. | Messaging is paused. The conversation resumes once you’re both back here before the night ends. | Los mensajes están en pausa. La conversación continúa en cuanto volváis a estar aquí antes del final. |
 | Closed (`chat.closed`) | Cette conversation n’est plus disponible. | This conversation is no longer available. | Esta conversación ya no está disponible. |
 | Access failure (`chat.unavailable`) | Impossible d’ouvrir cette conversation. | Couldn’t open this conversation. | No se ha podido abrir esta conversación. |
-| Network failure while opening (`chat.loadFailed`, `chat.retry`, #486) | La connexion a échoué à l’ouverture de cette conversation. Tes messages non envoyés sont gardés. [Réessayer] | The connection failed while opening this conversation. Your unsent messages are kept. [Try again] | La conexión ha fallado al abrir esta conversación. Tus mensajes no enviados se conservan. [Reintentar] |
+| Network failure while opening (`chat.loadFailed`, `chat.retry`, #486) | Impossible de charger cette conversation pour l’instant. Tes messages non envoyés sont gardés. [Réessayer] | Couldn’t load this conversation right now. Your unsent messages are kept. [Try again] | No se ha podido cargar esta conversación por ahora. Tus mensajes no enviados se conservan. [Reintentar] |
 
 The closed state also appears after the participant blocks the other person, so
 it must not claim that the match expired. Presence labels and the pause explanation
@@ -1002,7 +1005,7 @@ languages and implemented in the current #43 branch. Keep the French heading "Co
 
 | French | English | Spanish |
 | --- | --- | --- |
-| Retrouve ici tes conversations après un match. | Find your conversations here after a match. | Aquí encontrarás tus conversaciones después de un match. |
+| Tes conversations apparaissent ici dès que c’est réciproque. | Your conversations appear here as soon as it’s mutual. | Tus conversaciones aparecen aquí en cuanto es mutuo. |
 
 The list explains where conversations live; the opening screen already provides
 the invitation to meet in person.
@@ -1028,7 +1031,7 @@ Copy is approved in all three languages and implemented in the current #43 branc
 | Element | French | English | Spanish |
 | --- | --- | --- | --- |
 | Title (`room.blockTitle`) | Bloquer {name} ? | Block {name}? | ¿Bloquear a {name}? |
-| Explanation (`room.blockBody`) | Vos profils ne seront plus visibles l’un pour l’autre sur Amourette et vos conversations seront fermées. Cette personne ne recevra aucune notification. | Your profiles will no longer be visible to each other on Amourette, and your conversations will be closed. This person won’t receive a notification. | Vuestros perfiles dejarán de ser visibles el uno para el otro en Amourette y vuestras conversaciones se cerrarán. Esta persona no recibirá ninguna notificación. |
+| Explanation (`room.blockBody`) | Vous ne vous verrez plus sur Amourette et vos conversations seront fermées. Cette personne ne sera pas prévenue. | You won’t see each other on Amourette anymore, and your conversations will be closed. This person won’t be told. | Dejaréis de veros en Amourette y vuestras conversaciones se cerrarán. Esta persona no recibirá ningún aviso. |
 | Submit (`room.blockSubmit`) | Bloquer cette personne | Block this person | Bloquear a esta persona |
 | Cancel (`room.reportCancel`) | Annuler | Cancel | Cancelar |
 | Failure (`room.blockError`) | Impossible de bloquer cette personne. Réessaie. | Couldn’t block this person. Try again. | No se ha podido bloquear a esta persona. Inténtalo de nuevo. |
@@ -1055,7 +1058,7 @@ labels. The block is implemented in the current #43 branch, including the shared
 | Required details (`room.reportNoteRequired`) | Explique ce qui s’est passé (obligatoire) | Explain what happened (required) | Explica qué ha pasado (obligatorio) |
 | Submit (`room.reportSubmit`) | Envoyer le signalement | Send report | Enviar reporte |
 | Success (`room.reportSuccess`) | Ton signalement a été envoyé. | Your report has been sent. | Tu reporte se ha enviado. |
-| Optional block (`room.reportBlockPrompt`) | Souhaites-tu aussi bloquer cette personne ? | Would you also like to block this person? | ¿Quieres bloquear también a esta persona? |
+| Optional block (`room.reportBlockPrompt`) | Tu veux aussi bloquer cette personne ? | Do you also want to block this person? | ¿Quieres bloquear también a esta persona? |
 | Before submission | Annuler | Cancel | Cancelar |
 | After submission | Fermer | Close | Cerrar |
 | Harassment reason | Harcèlement | Harassment | Acoso |
