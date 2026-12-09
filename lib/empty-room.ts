@@ -49,3 +49,27 @@ export function feedTransition(
   if (nextIds.length === 0) return "drained";
   return nextIds.some((id) => !previousIds.includes(id)) ? "arrival" : "none";
 }
+
+// The order the feed shows after a re-read (Z3-I13, #493). Profiles already on
+// screen keep their place; anyone new, including a guest who comes back
+// visible with an early check-in time, is appended after them in the server's
+// order. The card under the thumb therefore never changes because of a read.
+// The fresh rows are kept, so updated photos and tags still land.
+export function keepFeedOrder<T extends { id: string }>(
+  previous: readonly T[],
+  next: readonly T[]
+): T[] {
+  const fresh = new Map(next.map((row) => [row.id, row]));
+  const known = previous.flatMap((row) => fresh.get(row.id) ?? []);
+  const knownIds = new Set(known.map((row) => row.id));
+  return [...known, ...next.filter((row) => !knownIds.has(row.id))];
+}
+
+// The profile the arrival cue leads to: the first one the previous feed did
+// not show. Since arrivals are appended, it is the first new card below.
+export function firstArrival(
+  previousIds: readonly string[],
+  nextIds: readonly string[]
+): string | null {
+  return nextIds.find((id) => !previousIds.includes(id)) ?? null;
+}

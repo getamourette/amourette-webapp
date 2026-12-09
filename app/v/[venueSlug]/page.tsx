@@ -43,7 +43,7 @@ import {
 } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
 import { EmptyLiveRoom } from "./EmptyLiveRoom";
-import { emptyRoomVariant, feedTransition } from "@/lib/empty-room";
+import { emptyRoomVariant, feedTransition, firstArrival, keepFeedOrder } from "@/lib/empty-room";
 import { PreLaunchWaitingRoom } from "./PreLaunchWaitingRoom";
 import { InstagramCard } from "./RoomCards";
 import { Modal } from "@/components/ui/modal";
@@ -69,9 +69,10 @@ const PUBLIC_COLUMNS = "id, first_name, photo_url, bio";
 
 // A room candidate is a public profile plus its check-in time. "Just arrived"
 // is computed at fetch time (render must stay pure) and re-derived on a slow
-// interval so the tag expires even in a quiet room. The feed is ordered by
-// arrival (oldest first): new people append at the bottom, so the list never
-// reshuffles under the thumb.
+// interval so the tag expires even in a quiet room. The first read is ordered
+// by arrival (oldest first); later reads keep the profiles already shown in
+// place and append anyone new, including a guest who comes back visible with an
+// early check-in (keepFeedOrder), so the list never reshuffles under the thumb.
 type Candidate = PublicProfile & { checkedInAt: string; justArrived: boolean; venueNightId: string; likeToken: string };
 
 type GestureHeart = {
@@ -413,6 +414,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   const feedIdsRef = useRef<string[]>([]);
   const anchorIdRef = useRef<string | null>(null);
   const arrivalCueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const arrivalTargetRef = useRef<string | null>(null);
   const feedDrainedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -465,6 +467,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     setExpandedId(null);
     setMenuTargetId(null);
     setArrivalCue(false);
+    arrivalTargetRef.current = null;
     setFeedDrained(false);
     if (arrivalCueTimerRef.current) clearTimeout(arrivalCueTimerRef.current);
     if (feedDrainedTimerRef.current) clearTimeout(feedDrainedTimerRef.current);
@@ -690,7 +693,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
       }
       if (ownerState) setMe(previous => previous && previous.first_name === ownerState.first_name && previous.bio === ownerState.bio && previous.photo_url === ownerState.photo_url ? previous : ownerState);
       setStatus(presenceState.data.is_visible ? 'ready' : 'invisible');
-      setCandidates(presenceState.data.is_visible ? nextCandidates : []);
+      const visibleNow = presenceState.data.is_visible;
+      setCandidates(previous => visibleNow ? keepFeedOrder(previous, nextCandidates) : []);
       if (presenceState.data.is_visible) {
         setFeedLoadedNightId(venueNightRef.current?.venue_night_id ?? null);
       }
@@ -1062,7 +1066,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         }
         const feedSettled = feedGeneration === participantGeneration();
 
-        setCandidates(feedSettled ? candidatesData : []);
+        setCandidates(previous => feedSettled ? keepFeedOrder(previous, candidatesData) : []);
         if (isVisible && feedSettled) setFeedLoadedNightId(venueNightId);
         setRoomCount(roomCountData);
         setLikedIds(new Set((myLikes ?? []).map((l) => l.liked_id)));
@@ -1446,9 +1450,16 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     }
     const transition = feedTransition(prevIds, ids);
     if (transition === "arrival") {
+      // The cue leads to the first profile not seen yet: keep an earlier target
+      // while its cue is still showing and the profile is still here.
+      const target = arrivalTargetRef.current;
+      if (!target || !ids.includes(target)) arrivalTargetRef.current = firstArrival(prevIds, ids);
       setArrivalCue(true);
       if (arrivalCueTimerRef.current) clearTimeout(arrivalCueTimerRef.current);
-      arrivalCueTimerRef.current = setTimeout(() => setArrivalCue(false), 5_000);
+      arrivalCueTimerRef.current = setTimeout(() => {
+        arrivalTargetRef.current = null;
+        setArrivalCue(false);
+      }, 5_000);
     }
     // The other direction (#118): the feed drained under the thumb, because the
     // last profile left, blocked us, or turned into a match. The empty room
@@ -1490,7 +1501,9 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
 
   function jumpToNewestArrival() {
     const el = feedRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    const index = arrivalTargetRef.current ? feedIdsRef.current.indexOf(arrivalTargetRef.current) : -1;
+    if (el) el.scrollTo({ top: index >= 0 ? index * el.clientHeight : el.scrollHeight, behavior: "smooth" });
+    arrivalTargetRef.current = null;
     setArrivalCue(false);
   }
 
