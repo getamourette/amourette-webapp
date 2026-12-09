@@ -26,6 +26,7 @@ import {
   usePreferredLocale,
 } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
+import { InstagramCard } from "@/app/v/[venueSlug]/RoomCards";
 import {
   MAX_STORED_MESSAGES,
   confirmedMessage,
@@ -73,6 +74,7 @@ type ReportReason = (typeof REPORT_REASONS)[number];
 
 // "retry": a read failed, so nothing is known yet; never shown as "no partner" (#486).
 type Status = "loading" | "ready" | "closed" | "error" | "retry";
+const NIGHT_END_CLOCK_SLACK_MS = 120_000;
 type MatchPresenceState = {
   me_is_present: boolean;
   other_is_present: boolean;
@@ -179,6 +181,8 @@ function MatchChat({ matchId }: { matchId: string }) {
   const [draft, setDraft] = useState("");
   const [composerFocused, setComposerFocused] = useState(false);
   const [status, setStatus] = useState<Status>("loading");
+  // Why the conversation closed: the night reached its end, or anything else.
+  const [nightOver, setNightOver] = useState(false);
   const showNameNotice = useChatNameNotice(matchId, me?.id, partnerState, status === "ready");
   const [errorMsg, setErrorMsg] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -349,6 +353,7 @@ function MatchChat({ matchId }: { matchId: string }) {
         setKnownVenueSlug(normalizedMatch.venue?.slug ?? null);
         if (Date.parse(normalizedMatch.expires_at) <= Date.now()) {
           setMatch(normalizedMatch);
+          setNightOver(true);
           setStatus("closed");
           return;
         }
@@ -478,7 +483,12 @@ function MatchChat({ matchId }: { matchId: string }) {
       if (error) return false;
       // A block deletes the match. Close on the authorized partner result before
       // checking presence, whose RPC rejects an unavailable match.
-      if (!data) { setOther(null); setPartnerState(null); setMessages([]); setStatus("closed"); return true; }
+      if (!data) {
+        // The server stops answering at the night's end. Two minutes of slack
+        // cover a phone clock that runs behind.
+        setNightOver(Date.parse(match.expires_at) - NIGHT_END_CLOCK_SLACK_MS <= Date.now());
+        setOther(null); setPartnerState(null); setMessages([]); setStatus("closed"); return true;
+      }
       const presence = await loadMatchPresence(match.id, signal);
       if (!current() || generation !== participantGeneration()) return false;
       setMePresent(presence.me_is_present); setOtherPresent(presence.other_is_present);
@@ -1158,6 +1168,20 @@ function MatchChat({ matchId }: { matchId: string }) {
         {knownVenueSlug && <Link href={`/v/${knownVenueSlug}`} className="mt-4 block text-sm underline">
           {s.backToRoom}
         </Link>}
+      </Shell>
+    );
+  }
+
+  if (status === "closed" && match && nightOver) {
+    // Not an error: the night ended, as the room says it.
+    return (
+      <Shell>
+        <h1 className="font-display text-2xl font-medium text-cream">{roomS.endedTitle}</h1>
+        <p className="mt-3 leading-relaxed">{roomS.endedBody}</p>
+        <Link href="/" className="night-button night-button-secondary mt-6 inline-flex px-5 py-3">
+          {roomS.backHome}
+        </Link>
+        <div className="mt-6"><InstagramCard s={roomS} /></div>
       </Shell>
     );
   }

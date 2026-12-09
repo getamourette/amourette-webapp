@@ -2362,7 +2362,11 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         title={status === "cancelled" ? s.cancelledTitle : s.endedTitle}
         body={status === "cancelled" ? s.cancelledBody : s.endedBody}
         backHome={s.backHome}
-      />
+      >
+        {/* Every phone in the bar lands here at closing time: say where the
+            next dates are announced, as the screen after leaving does (#617). */}
+        {status === "ended" && <InstagramCard s={s} />}
+      </VenueNightNotice>
     );
   }
 
@@ -3389,11 +3393,13 @@ function VenueNightNotice({
   title,
   body,
   backHome,
+  children,
 }: {
   venue: Venue | null;
   title: string;
   body: string;
   backHome?: string;
+  children?: React.ReactNode;
 }) {
   return (
     <EntryThreshold ember>
@@ -3420,6 +3426,7 @@ function VenueNightNotice({
           {backHome}
         </Link>
       )}
+      {children && <div className="mt-8 w-full max-w-xs">{children}</div>}
     </EntryThreshold>
   );
 }
