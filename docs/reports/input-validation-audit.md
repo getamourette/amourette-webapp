@@ -20,6 +20,17 @@ Maintain this section whenever an input changes. The inventory and approved rule
 blocks below remain the original audit evidence; do not silently revise historical
 findings to look like deployed behavior.
 
+### Venue-night load tooling (#262, 2026-12-03)
+
+Developer tooling, not an application input; listed because #262 asks for it.
+No participant can reach it. Refusals happen before any client or effect.
+
+| Input | Contract | Enforcement and feedback |
+| --- | --- | --- |
+| `scripts/venue-night-load.mjs` options | Strict `parseArgs` (an unknown option is refused). `--participants` integer 2 to 200; `--arrival-seconds` 1 to 3600; `--onboarding-seconds` 0 to 600; `--steady-seconds` 0 to 3600; `--launch-threshold` 1 to 200; `--like-probability` decimal 0 to 1, at most three decimals; `--label` 1 to 40 of `[a-z0-9-]`; `--out` optional relative path of word characters, dots, slashes and dashes ending in `.json`. Integers are plain ASCII digits, no sign or exponent. | Throws with the option name and bounds. |
+| `scripts/venue-night-429-capture.mjs` options | `--max-sign-ins` integer 1 to 1000; `--refill-seconds` 1 to 600; `--out-dir` a plain relative directory name of 1 to 40 word characters or dashes. | Throws with the option name and bounds. |
+| `NEXT_PUBLIC_SUPABASE_URL` and `--app-url` for both scripts | Supabase must be exactly `http://127.0.0.1:54321` (no credentials, no path); the development and production projects are refused. The application must be `http://127.0.0.1:<port>` with no credentials, path, query or fragment. | `localStackTargetRefusal` and `localAppRefusal` in `scripts/development-target.mjs`, checked before the first Supabase client; tested in `scripts/test-development-target.mjs`. |
+
 ### Landing page next night (#603, 2026-11-28)
 
 The landing page's booking button opens the next upcoming night, read from the

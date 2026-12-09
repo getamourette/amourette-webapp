@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEVELOPMENT_PROJECT_REF, assertBrowserTestTarget, developmentAppRefusal, assertDevelopmentTarget, browserTestTargetRefusal, developmentTargetRefusal } from './development-target.mjs';
+import { DEVELOPMENT_PROJECT_REF, assertBrowserTestTarget, assertLocalStackTarget, localAppRefusal, localStackTargetRefusal, developmentAppRefusal, assertDevelopmentTarget, browserTestTargetRefusal, developmentTargetRefusal } from './development-target.mjs';
 
 // #367 / SEC-004: seed, QA and real-database test tooling runs with a key that
 // bypasses RLS. It must refuse every project except the development one, so a
@@ -69,6 +69,23 @@ for (const url of [...refused.filter(url => url !== localStack), ...refusedLocal
   assert.match(developmentTargetRefusal(url) ?? '', /^Refusing to run/, `strict guard must refuse ${url}`);
 }
 
+// Load tooling (#262) accepts the local stack alone: the development project
+// and production are refused, like every address near the loopback one.
+for (const url of [localStack, `${localStack}/`]) {
+  assert.equal(localStackTargetRefusal(url), null, `load tooling must accept ${url}`);
+  assert.doesNotThrow(() => assertLocalStackTarget(url));
+}
+for (const url of [development, `${development}/`, ...refused.filter(url => url !== localStack), ...refusedLocal, `${localStack}/rest/v1`]) {
+  assert.match(localStackTargetRefusal(url) ?? '', /^Refusing to run/, `load tooling must refuse ${url}`);
+  assert.throws(() => assertLocalStackTarget(url), /Refusing to run/);
+}
+assert.equal(localAppRefusal('http://127.0.0.1:3100'), null);
+assert.equal(localAppRefusal('http://127.0.0.1:3000/'), null);
+for (const appUrl of ['https://getamourette.com', 'http://localhost:3100', 'https://127.0.0.1:3100', 'http://127.0.0.1',
+  'http://127.0.0.1:3100/v/x', 'http://user@127.0.0.1:3100', 'https://amourette-webapp-abc123.vercel.app', 'http://10.0.0.2:3100', 'not a url']) {
+  assert.match(localAppRefusal(appUrl) ?? '', /^Refusing to run/, `load tooling must refuse the application ${appUrl}`);
+}
+
 // Every tool that reads the service-role key from the environment must check
 // its target before it can build a client. Application code under app/ and
 // lib/ is out of scope: it has to run against production.
@@ -94,7 +111,7 @@ const walk = directory => {
 walk(join(root, 'scripts'));
 walk(join(root, 'tests'));
 
-const guard = /\b(?:developmentTargetRefusal|assertDevelopmentTarget|browserTestTargetRefusal|assertBrowserTestTarget)\(/;
+const guard = /\b(?:developmentTargetRefusal|assertDevelopmentTarget|browserTestTargetRefusal|assertBrowserTestTarget|assertLocalStackTarget)\(/;
 // The loopback exception belongs to the browser test helper alone.
 const localException = /\b(?:browserTestTargetRefusal|assertBrowserTestTarget)\b/;
 const localExceptionUsers = [];
@@ -122,6 +139,8 @@ assert.deepEqual(guarded.sort(), [
   'scripts/test-email-subscription-revocation.mjs',
   'scripts/test-email-subscriptions.mjs',
   'scripts/test-venue-night-lifecycle.mjs',
+  'scripts/venue-night-429-capture.mjs',
+  'scripts/venue-night-load.mjs',
   'tests/helpers/env.ts',
 ]);
 assert.deepEqual(localExceptionUsers.sort(), ['scripts/development-target.mjs', 'scripts/test-development-target.mjs', 'tests/helpers/env.ts']);
