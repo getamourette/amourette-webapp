@@ -20,12 +20,9 @@ import { browserLocale, localeForCity, t } from "@/lib/strings";
 import { supabase } from "@/lib/supabase";
 import { nightEndTime } from "@/lib/night-end-time";
 import { rememberSeenTonight, reportOutcome } from "@/lib/report";
-import {
-  preferredLocale,
-  useBrowserLocale,
-  usePreferredLocale,
-} from "@/lib/useLocale";
+import { preferredLocale, useBrowserLocale, usePreferredLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
+import { storageGet, storageKeys, storageRemove, storageSet } from "@/lib/safe-storage";
 import {
   MAX_STORED_MESSAGES,
   confirmedMessage,
@@ -137,11 +134,11 @@ function markConversationRead(matchId: string, messages: ChatMessage[]) {
 
   const latestMessageAt = latestMessageTimestamp(messages);
 
-  window.localStorage.setItem(
+  storageSet("localStorage",
     chatReadMarkerKey(matchId),
     latestMessageAt ?? new Date().toISOString()
   );
-  window.localStorage.removeItem(legacyChatReadMarkerKey(matchId));
+  storageRemove("localStorage", legacyChatReadMarkerKey(matchId));
 }
 
 async function loadMatchPresence(matchId: string, signal = AbortSignal.timeout(15_000)): Promise<MatchPresenceState> {
@@ -228,6 +225,7 @@ function MatchChat({ matchId }: { matchId: string }) {
     match ? localeForCity(match.venue.city) : browserLoc
   );
   const s = t[locale].chat;
+  useDocumentLanguage(locale);
   const roomS = t[locale].room;
   const endTime = match ? nightEndTime(match.expires_at, match.venue.timezone, locale) : null;
   const timeFormatter = new Intl.DateTimeFormat(locale, {
@@ -402,12 +400,12 @@ function MatchChat({ matchId }: { matchId: string }) {
               key !== storageKey &&
               key !== legacyStorageKey
             ) {
-              window.sessionStorage.removeItem(key);
+              storageRemove("sessionStorage", key);
             }
           }
           const raw =
-            window.sessionStorage.getItem(storageKey) ??
-            window.sessionStorage.getItem(legacyStorageKey);
+            storageGet("sessionStorage", storageKey) ??
+            storageGet("sessionStorage", legacyStorageKey);
           if (raw) {
             const stored = parseStoredMessages(raw, matchId, user.id);
             initialMessages = restoreStoredMessages(
@@ -420,11 +418,11 @@ function MatchChat({ matchId }: { matchId: string }) {
             recoveredOnLoadRef.current = stored.some((message) =>
               serverIds.has(message.id)
             );
-            window.sessionStorage.removeItem(legacyStorageKey);
+            storageRemove("sessionStorage", legacyStorageKey);
           }
         } catch {
-          window.sessionStorage.removeItem(storageKey);
-          window.sessionStorage.removeItem(legacyStorageKey);
+          storageRemove("sessionStorage", storageKey);
+          storageRemove("sessionStorage", legacyStorageKey);
         }
         setMessages(initialMessages);
         setMePresent(presenceState.me_is_present);
@@ -452,15 +450,14 @@ function MatchChat({ matchId }: { matchId: string }) {
     if (!me || status !== "ready") return;
     const unresolved = unconfirmedMessages(messages);
     const key = deliveryStorageKey(me.id, matchId);
-    if (unresolved.length === 0) window.sessionStorage.removeItem(key);
-    else window.sessionStorage.setItem(key, JSON.stringify(unresolved));
+    if (unresolved.length === 0) storageRemove("sessionStorage", key);
+    else storageSet("sessionStorage", key, JSON.stringify(unresolved));
   }, [matchId, me, messages, status]);
 
   useEffect(() => {
     if (status !== "closed" && status !== "error") return;
-    for (let index = window.sessionStorage.length - 1; index >= 0; index -= 1) {
-      const key = window.sessionStorage.key(index);
-      if (key?.endsWith(`:${matchId}`)) window.sessionStorage.removeItem(key);
+    for (const key of storageKeys("sessionStorage")) {
+      if (key.endsWith(`:${matchId}`)) storageRemove("sessionStorage", key);
     }
   }, [matchId, status]);
 

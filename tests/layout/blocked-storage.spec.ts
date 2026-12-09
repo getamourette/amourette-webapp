@@ -1,0 +1,67 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mockRoom, newRoom, openRoom } from '../helpers/room-mock';
+import { t } from '../../lib/strings';
+
+// Z6-M2 and Z6-M6 (#493). Safari with "Block All Cookies" throws on the
+// storage getter itself: no page may crash on it. A page must declare the
+// language it shows, or the browser offers a translation that rewrites text
+// under React. And a page that does crash shows Amourette's own way out.
+
+async function blockStorage(page: Page) {
+  await page.addInitScript(() => {
+    for (const name of ['localStorage', 'sessionStorage'] as const) {
+      Object.defineProperty(window, name, {
+        configurable: true,
+        get() { throw new DOMException('The operation is insecure.', 'SecurityError'); },
+      });
+    }
+  });
+}
+
+function collectErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  return errors;
+}
+
+test('with site data blocked, the home page renders instead of crashing', async ({ page }) => {
+  await blockStorage(page);
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByTestId('global-error')).toHaveCount(0);
+  await expect(page.getByText('This page couldn’t load')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('with site data blocked, a room link does not crash the page', async ({ page }) => {
+  await mockRoom(page, newRoom(), 'fr');
+  await blockStorage(page);
+  const errors = collectErrors(page);
+  await page.goto('/v/test-bar');
+  // Without storage the mocked session cannot be read; whatever the room shows
+  // next, it must not be a crash.
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByTestId('global-error')).toHaveCount(0);
+  await expect(page.getByText('This page couldn’t load')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the room declares the language it shows', async ({ page }) => {
+  const feed = await openRoom(page, newRoom(), 'fr');
+  await expect(feed.getByRole('button', { name: t.fr.room.like, exact: true }).first()).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+});
+
+test('a page that crashes shows a way out in Amourette’s words', async ({ page }) => {
+  // A real render crash at the root: the language getter throws.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'language', { configurable: true, get() { throw new Error('Synthetic crash'); } });
+  });
+  await page.goto('/');
+  const screen = page.getByTestId('global-error');
+  await expect(screen.getByRole('heading', { name: t.en.session.crashTitle })).toBeVisible();
+  const reload = page.waitForEvent('framenavigated');
+  await screen.getByRole('button', { name: t.en.session.reload }).click();
+  await reload;
+});

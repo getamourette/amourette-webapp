@@ -385,6 +385,10 @@ type Dict = {
     endedTitle: string;
     endedBody: string;
     startAgain: string;
+    // Last-resort screen when a page crashes (app/global-error.tsx).
+    crashTitle: string;
+    crashBody: string;
+    reload: string;
   };
 };
 
@@ -712,6 +716,9 @@ export const t: Record<Locale, Dict> = {
       endedTitle: "Your session has ended",
       endedBody: "Amourette can no longer find your profile on this phone and cannot recover it. If you booked, your reservation and its QR code stay valid.",
       startAgain: "Create a new profile",
+      crashTitle: "This page got stuck",
+      crashBody: "Reload the page to pick up where you left off.",
+      reload: "Reload the page",
     },
   },
   fr: {
@@ -1038,6 +1045,9 @@ export const t: Record<Locale, Dict> = {
       endedTitle: "Ta session a pris fin",
       endedBody: "Amourette ne retrouve plus ton profil sur ce téléphone et ne peut pas le récupérer. Si tu as réservé, ta réservation et son QR restent valables.",
       startAgain: "Créer un nouveau profil",
+      crashTitle: "La page s’est bloquée",
+      crashBody: "Recharge la page pour reprendre où tu en étais.",
+      reload: "Recharger la page",
     },
   },
   es: {
@@ -1360,6 +1370,9 @@ export const t: Record<Locale, Dict> = {
       endedTitle: "Tu sesión ha terminado",
       endedBody: "Amourette ya no encuentra tu perfil en este teléfono y no puede recuperarlo. Si has reservado, tu reserva y su código QR siguen siendo válidos.",
       startAgain: "Crear un perfil nuevo",
+      crashTitle: "La página se ha bloqueado",
+      crashBody: "Recarga la página para seguir donde lo dejaste.",
+      reload: "Recargar la página",
     },
   },
 };

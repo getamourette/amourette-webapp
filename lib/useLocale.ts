@@ -1,18 +1,22 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { browserLocale, isLocale, type Locale } from "@/lib/strings";
+import { storageGet, storageRemove, storageSet } from "@/lib/safe-storage";
 
 const LOCALE_STORAGE_KEY = "amourette-locale";
 const LEGACY_LOCALE_STORAGE_KEY = "paramour-locale";
 const LOCALE_CHANGE_EVENT = "amourette-locale-change";
 
+// A choice made while storage is blocked still holds for this page (Z6-M2).
+let chosenLocale: Locale | null = null;
+
 function storedLocale(): Locale | null {
   if (typeof window === "undefined") return null;
   const value =
-    window.localStorage.getItem(LOCALE_STORAGE_KEY) ??
-    window.localStorage.getItem(LEGACY_LOCALE_STORAGE_KEY);
-  return isLocale(value) ? value : null;
+    storageGet("localStorage", LOCALE_STORAGE_KEY) ??
+    storageGet("localStorage", LEGACY_LOCALE_STORAGE_KEY);
+  return isLocale(value) ? value : chosenLocale;
 }
 
 export function preferredLocale(fallback: Locale = browserLocale()): Locale {
@@ -20,8 +24,9 @@ export function preferredLocale(fallback: Locale = browserLocale()): Locale {
 }
 
 export function setPreferredLocale(locale: Locale) {
-  window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  window.localStorage.removeItem(LEGACY_LOCALE_STORAGE_KEY);
+  chosenLocale = locale;
+  storageSet("localStorage", LOCALE_STORAGE_KEY, locale);
+  storageRemove("localStorage", LEGACY_LOCALE_STORAGE_KEY);
   window.dispatchEvent(new Event(LOCALE_CHANGE_EVENT));
 }
 
@@ -52,4 +57,14 @@ export function usePreferredLocale(fallback?: Locale, serverLocale: Locale = "en
 // paints French and only other browsers switch after hydration (#603).
 export function useBrowserLocale(serverLocale: Locale = "en"): Locale {
   return usePreferredLocale(undefined, serverLocale);
+}
+
+// The root layout cannot know the language a page shows (stored choice, venue
+// city, browser), so each localized page declares it here once it renders
+// (Z6-M6, #493). A wrong `lang` invites the browser's automatic translation,
+// which rewrites text nodes under React and can crash the page.
+export function useDocumentLanguage(locale: Locale) {
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 }

@@ -3380,3 +3380,17 @@ later projection no longer names them, and emptied on every account change and
 when the guest leaves or the night ends. Nothing is read from or written to
 browser storage. Storage downloads keep their fresh nonce and `no-store`, and
 Storage RLS remains authoritative for every download.
+
+### Blocked browser storage (Z6-M2, #493, 2026-12-09)
+
+No key, value, bound or parser changes. What changes is the failure mode: when
+the browser refuses storage (Safari "Block All Cookies", some private modes, a
+full quota), the getter or a write throws. `lib/safe-storage.ts` now reads
+`localStorage` and `sessionStorage` for the language preference
+(`amourette-locale`, legacy `paramour-locale`), the room hint, chat read
+markers, the night a tab entered and the chat delivery recovery. An unreadable
+store reads as empty, a refused write is dropped, and a language chosen while
+storage is blocked holds in memory for the page. Every value read is still
+checked as before (`isLocale`, `parseStoredMessages`, exact `"1"` flags; the
+remembered night id is only a filter on a server read) and authorizes nothing;
+the server remains the authority. Covered by `tests/layout/blocked-storage.spec.ts`.
