@@ -194,6 +194,7 @@ function MatchChat({ matchId }: { matchId: string }) {
   const reportInFlight = useRef(false);
   const [blockAlsoReport, setBlockAlsoReport] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
+  const [blockReasonOpen, setBlockReasonOpen] = useState(false);
   const [blockReason, setBlockReason] = useState<ReportReason>("unsafe_behavior");
   const [blockNote, setBlockNote] = useState("");
   const [otherTyping, setOtherTyping] = useState(false);
@@ -1074,14 +1075,18 @@ function MatchChat({ matchId }: { matchId: string }) {
     setBlockOpen(true);
     setBlockReason("unsafe_behavior");
     setBlockNote("");
+    setBlockReasonOpen(false);
     setBlockAlsoReport(false);
     setErrorMsg("");
   }
 
+  // The form is itself the confirmation, as in the room: no browser dialog on
+  // top of it, and the reason is optional (a default already sits in blockReason).
   async function submitBlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!other) return;
-    if (!window.confirm(roomS.blockConfirm(publishedName(other.first_name, locale)))) return;
+    // A report with the reason "Other" needs its note: show the field it asks for.
+    if (blockAlsoReport && blockReason === "other" && !blockNote.trim()) setBlockReasonOpen(true);
     await blockOther(blockReason, blockNote, blockAlsoReport);
   }
 
@@ -1699,29 +1704,42 @@ function MatchChat({ matchId }: { matchId: string }) {
             <h2 className="wordmark text-2xl">
               {roomS.blockTitle(publishedName(other.first_name, locale))}
             </h2>
-            <label className="mt-5 block text-sm font-medium text-taupe">
-              {roomS.blockReason}
-              <select
-                value={blockReason}
-                onChange={(event) =>
-                  setBlockReason(event.target.value as ReportReason)
-                }
-                className="night-input mt-2 px-4 py-3"
+            <p className="mt-3 leading-relaxed text-taupe">{roomS.blockBody}</p>
+            {blockReasonOpen ? (
+              <>
+                <label className="mt-5 block text-sm font-medium text-taupe">
+                  {roomS.blockReason}
+                  <select
+                    value={blockReason}
+                    onChange={(event) =>
+                      setBlockReason(event.target.value as ReportReason)
+                    }
+                    className="night-input mt-2 px-4 py-3"
+                  >
+                    {REPORT_REASONS.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {roomS.reportReasons[reason]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <textarea
+                  value={blockNote}
+                  onChange={(event) => setBlockNote(event.target.value)}
+                  aria-invalid={!isValidText(blockNote, SAFETY_NOTE_MAX_LENGTH, false)}
+                  placeholder={roomS.reportNote}
+                  className="night-input mt-4 h-28 resize-none px-4 py-3"
+                />
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setBlockReasonOpen(true)}
+                className="mt-4 text-sm text-taupe underline underline-offset-4 transition-colors hover:text-cream"
               >
-                {REPORT_REASONS.map((reason) => (
-                  <option key={reason} value={reason}>
-                    {roomS.reportReasons[reason]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <textarea
-              value={blockNote}
-              onChange={(event) => setBlockNote(event.target.value)}
-              aria-invalid={!isValidText(blockNote, SAFETY_NOTE_MAX_LENGTH, false)}
-              placeholder={roomS.reportNote}
-              className="night-input mt-4 h-28 resize-none px-4 py-3"
-            />
+                {roomS.blockReasonOptional}
+              </button>
+            )}
             <label className="mt-4 flex items-start gap-3 text-sm text-taupe">
               <input
                 type="checkbox"
