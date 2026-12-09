@@ -14,10 +14,10 @@ import { CircleAlert } from 'lucide-react';
 import { photoReason } from '@/components/PhotoStatus';
 import { PhotoPicker, PhotoPortrait, photoCaption as caption } from './fields';
 
-export function PhotoSection({ state, versions, locale, unified, previewUrl, selected, sending, disabled, error,
+export function PhotoSection({ state, versions, locale, unified, previewUrl, savedPreviewUrl, selected, sending, disabled, error,
   onPhotoChange, onRecrop, onSend, onKeep, addLabel, editLabel }: {
   state: PhotoState | null; versions: PhotoVersion[]; locale: Locale; unified: boolean;
-  previewUrl: string; selected: boolean; sending: boolean; disabled: boolean; error: string;
+  previewUrl: string; savedPreviewUrl?: string; selected: boolean; sending: boolean; disabled: boolean; error: string;
   onPhotoChange: (event: ChangeEvent<HTMLInputElement>) => void; onRecrop: MouseEventHandler<HTMLButtonElement>;
   onSend: () => void; onKeep: () => void; addLabel: string; editLabel: string;
 }) {
@@ -65,7 +65,7 @@ export function PhotoSection({ state, versions, locale, unified, previewUrl, sel
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mt-20 shrink-0 text-taupe"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </>}
       <figure className="flex w-28 flex-col items-center">
-        <PhotoPicker inputId="profile-review-photo-input" currentPhoto={(pending ?? displayed)?.path} previewUrl={previewUrl}
+        <PhotoPicker inputId="profile-review-photo-input" currentPhoto={(pending ?? displayed)?.path} previewUrl={previewUrl} savedPreviewUrl={savedPreviewUrl}
           onChange={onPhotoChange} label={addLabel} size="sm" disabled={disabled} onRecrop={onRecrop} editLabel={editLabel} />
         {pickerCaption && <figcaption className={`${caption} ${compareWith ? 'text-champagne' : 'text-cream'}`}>{pickerCaption}</figcaption>}
       </figure>

@@ -5,7 +5,8 @@ import { OwnerProfileReview } from '@/components/OwnerProfileReview';
 import { useProfileReview } from '@/lib/useProfileReview';
 import { useTextCorrections } from '@/lib/useTextCorrections';
 import { publishedName } from '@/lib/text-moderation';
-import { ProfilePhoto as AuthorizedPhoto } from "@/components/ProfilePhoto";
+import { ProfilePhoto as AuthorizedPhoto, prefetchProfilePhoto } from "@/components/ProfilePhoto";
+import { clearPhotoCache, knowsProfile } from "@/lib/photo-cache";
 import { PhotoStatus } from "@/components/PhotoStatus";
 import { usePhotoState, PHOTO_REFRESH_EVENT, photoGeneration, invalidatePhotos } from "@/lib/usePhotoState";
 import { combineAbortSignals, createParticipantRefresh, PARTICIPANT_EVENT, participantGeneration, participantSyncAvailable, REFRESH_DEFERRED, type RefreshOutcome } from "@/lib/participant-refresh";
@@ -471,6 +472,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
 
   const stopRoom = useCallback((next: "left" | "paused" | "ended" | "cancelled") => {
     session.current.stop();
+    // Photos kept for tonight leave memory with the night (#640).
+    if (next !== "paused") clearPhotoCache();
     // A pause still watches the night, but none of the old live work survives.
     if (next === "paused") session.current.restart();
     clearRoom();
@@ -1037,6 +1040,10 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             loadMatches(venueRow.id, user.id),
           ]);
         if (signal.aborted) return;
+        // On arrival, start the first card's photo before the room renders. A
+        // match is not a card: its portrait is not loaded for nothing (#640).
+        const firstCard = firstFeed.find(candidate => !matchState.matches.some(match => match.other.id === candidate.id));
+        if (firstCard && !knowsProfile(firstCard.id)) prefetchProfilePhoto(firstCard.id, false);
         let candidatesData = firstFeed;
         // Counted from the end of the first load: a slow network must not use
         // the allowance up before a single re-read.
@@ -1520,6 +1527,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     // Show the heart at once; the receipt and the resync below replace it with
     // the server's answer, and a failed resync restores the previous state.
     showLiked(!wasLiked);
+    // A like may reveal a match at once: ready both round portraits (#640).
+    if (!wasLiked) { prefetchProfilePhoto(me.id); prefetchProfilePhoto(candidate.id); }
     roomRevision.current++;
     let uncertain = false;
     try {
@@ -1994,7 +2003,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           {s.feedbackBeforeLeaving}
         </button>
       )}
-      {errorMsg && <p className="mt-4 text-sm text-blush" role="alert">{errorMsg}</p>}
+      {errorMsg && <p className="night-alert mt-4" role="alert">{errorMsg}</p>}
       <div className="mt-6 grid gap-3">
         <button
           type="button"
@@ -2115,7 +2124,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               </p>
             )}
             {errorMsg && (
-              <p className="mt-3 text-sm text-blush">{errorMsg}</p>
+              <p className="night-alert mt-3">{errorMsg}</p>
             )}
             <div className="mt-6 grid gap-3">
               {/* Safety action — never red. A cream-filled affirmative on bordeaux. */}
@@ -2176,7 +2185,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             aria-invalid={feedbackError ? true : undefined}
             className="night-input w-full resize-y p-3 text-sm" />
           <p id="venue-feedback-count" className="night-muted text-xs">{Array.from(feedbackBody.trim()).length}/{VENUE_FEEDBACK_MAX_LENGTH}</p>
-          {feedbackError && <p id="venue-feedback-error" className="text-sm text-blush" role="alert">{feedbackError}</p>}
+          {feedbackError && <p id="venue-feedback-error" className="night-alert" role="alert">{feedbackError}</p>}
           <button type="submit" disabled={feedbackPending || feedbackAlreadySent}
             className="night-button night-button-primary px-5 py-3 disabled:opacity-60">
             {feedbackPending ? s.feedbackSending : s.feedbackSubmit}
@@ -2398,7 +2407,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
                     aria-invalid={departedError ? true : undefined}
                     className="night-input w-full resize-y p-3 text-sm" />
                   <p id="departed-feedback-count" className="night-muted text-xs">{Array.from(departedBody.trim()).length}/{VENUE_FEEDBACK_MAX_LENGTH}</p>
-                  {departedError && <p id="departed-feedback-error" className="text-sm text-blush" role="alert">{departedError}</p>}
+                  {departedError && <p id="departed-feedback-error" className="night-alert" role="alert">{departedError}</p>}
                   <button type="submit" disabled={departedState === "sending"}
                     className="night-button night-button-secondary px-5 py-3 disabled:opacity-60">
                     {departedState === "sending" ? s.feedbackSending : s.feedbackSubmit}
@@ -2479,7 +2488,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             {s.reportSomeone}
           </button>
           {errorMsg && (
-            <p className="mt-4 text-sm text-blush" role="alert">
+            <p className="night-alert mt-4" role="alert">
               {errorMsg}
             </p>
           )}
@@ -3103,7 +3112,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               />
               <span>{s.blockAlsoReport}</span>
             </label>
-            {errorMsg && <p className="mt-3 text-sm text-blush">{errorMsg}</p>}
+            {errorMsg && <p className="night-alert mt-3">{errorMsg}</p>}
             <div className="mt-6 grid gap-3">
               <button
                 type="submit"

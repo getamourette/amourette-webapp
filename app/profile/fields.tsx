@@ -121,9 +121,9 @@ export function PhotoPortrait({ src, caption, refused = false }: { src: string; 
 }
 
 // The portrait itself is the sole add/edit target in both profile flows.
-export function PhotoPicker({ previewUrl, currentPhoto, onChange, label, disabled = false, inputId,
+export function PhotoPicker({ previewUrl, savedPreviewUrl, currentPhoto, onChange, label, disabled = false, inputId,
   onRecrop, editLabel, size = 'lg' }: {
-  previewUrl: string; currentPhoto?: string | null; onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  previewUrl: string; savedPreviewUrl?: string; currentPhoto?: string | null; onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   label: string; disabled?: boolean; size?: 'lg' | 'sm'; inputId?: string;
   onRecrop: React.MouseEventHandler<HTMLButtonElement>; editLabel: string;
 }) {
@@ -135,7 +135,7 @@ export function PhotoPicker({ previewUrl, currentPhoto, onChange, label, disable
       {previewUrl ? <>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={previewUrl} alt="" className="h-full w-full object-cover" />
-      </> : <ProfilePhoto src={currentPhoto} alt="" className="h-full w-full object-cover" />}
+      </> : <ProfilePhoto src={currentPhoto} placeholderSrc={savedPreviewUrl} alt="" className="h-full w-full object-cover" />}
       <span className="absolute inset-x-2 bottom-3 flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-velvet/90 px-2 text-xs text-cream">
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m16 3 5 5L8 21H3v-5L16 3ZM13 6l5 5" /></svg>
         {editLabel}

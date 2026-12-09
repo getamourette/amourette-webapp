@@ -1565,7 +1565,7 @@ function MatchChat({ matchId }: { matchId: string }) {
           </p>
         )}
         {errorMsg && (
-          <p className="mx-auto mt-3 max-w-3xl text-sm text-blush">{errorMsg}</p>
+          <p className="night-alert mx-auto mt-3 max-w-3xl">{errorMsg}</p>
         )}
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           {announcement}
@@ -1661,7 +1661,7 @@ function MatchChat({ matchId }: { matchId: string }) {
                   </p>
                 )}
                 {errorMsg && (
-                  <p className="mt-3 text-sm text-blush">{errorMsg}</p>
+                  <p className="night-alert mt-3">{errorMsg}</p>
                 )}
                 <div className="mt-6 grid gap-3">
                   {/* Safety action — never red. A cream-filled affirmative on bordeaux. */}
@@ -1729,7 +1729,7 @@ function MatchChat({ matchId }: { matchId: string }) {
               />
               <span>{roomS.blockAlsoReport}</span>
             </label>
-            {errorMsg && <p className="mt-3 text-sm text-blush">{errorMsg}</p>}
+            {errorMsg && <p className="night-alert mt-3">{errorMsg}</p>}
             <div className="mt-6 grid gap-3">
               <button
                 type="submit"
