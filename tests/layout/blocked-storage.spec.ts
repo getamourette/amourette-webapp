@@ -49,14 +49,17 @@ test('when storage keeps an old language but refuses the new one, the choice sti
   expect(errors).toEqual([]);
 });
 
-test('with site data blocked, a room link does not crash the page', async ({ page }) => {
-  await mockRoom(page, newRoom(), 'fr');
+test('with site data blocked, a room link opens the room', async ({ page }) => {
+  const room = newRoom();
+  await mockRoom(page, room, 'fr');
   await blockStorage(page);
   const errors = collectErrors(page);
   await page.goto('/v/test-bar');
-  // Without storage the mocked session cannot be read; whatever the room shows
-  // next, it must not be a crash.
-  await page.waitForLoadState('networkidle');
+  // The stored session cannot be read, so the guest signs in again (mocked);
+  // the session then lives in memory and the room opens.
+  const feed = page.getByTestId('profile-feed');
+  await expect(feed.locator('section')).toHaveCount(room.feed.length);
+  await expect(feed.getByRole('button', { name: t.fr.room.like, exact: true }).first()).toBeEnabled();
   await expect(page.getByTestId('global-error')).toHaveCount(0);
   await expect(page.getByText('This page couldn’t load')).toHaveCount(0);
   expect(errors).toEqual([]);
