@@ -62,7 +62,7 @@ test('a refresh that fails while the network is down keeps the guest, her room a
     }, { timeout: 45_000 }).toBe(true);
     expect(signUps.count, 'no new anonymous user is created').toBe(0);
     expect(await storedUserId(page, key), 'the stored identity is still Alice').toBe(alice.id);
-    await expect(notice).toContainText('Your profile and your matches are kept.');
+    await expect(notice).toContainText('Your profile and your conversations are kept.');
     await page.screenshot({ path: test.info().outputPath('reconnecting.png') });
   });
 
