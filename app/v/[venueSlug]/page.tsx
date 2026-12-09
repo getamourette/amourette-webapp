@@ -2496,14 +2496,14 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           <button
             type="button"
             onClick={requestLeave}
-            className="mt-3 text-xs text-taupe/70 transition-colors hover:text-taupe"
+            className="inline-flex min-h-11 items-center px-3 text-xs text-taupe/70 transition-colors hover:text-taupe"
           >
             {s.leave}
           </button>
           <button
             type="button"
             onClick={openReportSomeone}
-            className="mt-3 text-xs text-taupe/70 underline underline-offset-4 transition-colors hover:text-taupe"
+            className="inline-flex min-h-11 items-center px-3 text-xs text-taupe/70 underline underline-offset-4 transition-colors hover:text-taupe"
           >
             {s.reportSomeone}
           </button>
@@ -2736,7 +2736,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
                   setRoomMenuOpen(false);
                   requestLeave();
                 }}
-                className="mt-1 border-t border-champagne/20 px-4 py-3 text-left text-xs text-taupe transition-colors hover:text-cream"
+                className="mt-1 min-h-11 border-t border-champagne/20 px-4 py-3 text-left text-xs text-taupe transition-colors hover:text-cream"
               >
                 {s.leave}
               </button>
