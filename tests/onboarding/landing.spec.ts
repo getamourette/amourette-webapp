@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { mockNameUi, nameUiState } from '../helpers/name-ui-fixture';
 import { landingStrings } from '../../lib/landing-strings';
-import { t } from '../../lib/strings';
+import { INSTAGRAM_URL, t } from '../../lib/strings';
 
 // #603: the landing page sells the next upcoming night. Its booking button is read
 // from the data (never a hardcoded night), is on the first screen of a small
@@ -58,9 +58,24 @@ test('an unknown, empty or repeated link channel is not relayed', async ({ conte
   await openLanding(context, page, { event }, '?via=tiktok');
   const book = page.getByRole('link', { name: s.book, exact: true });
   await expect(book).toHaveAttribute('href', `/events/${night}`);
-  for (const query of ['?via=Instagram', '?via=', '?via=instagram&via=street', '?via=street&utm_source=story']) {
+  // `/?via=street` temporarily redirects to Instagram at the HTTP layer, so check
+  // extra-parameter dropping with another valid channel while keeping repeated `via` here.
+  for (const query of ['?via=Instagram', '?via=', '?via=instagram&via=street', '?via=venue_story&utm_source=story']) {
     await page.goto(`/${query}`);
-    await expect(book).toHaveAttribute('href', query.endsWith('story') ? `/events/${night}?via=street` : `/events/${night}`);
+    await expect(book).toHaveAttribute('href', query.endsWith('story') ? `/events/${night}?via=venue_story` : `/events/${night}`);
+  }
+});
+
+test('street card QR (/carte) and legacy /?via=street redirect temporarily without caching', async ({ request }) => {
+  for (const path of ['/carte', '/carte?utm_source=card', '/?via=street', '/?via=street&utm_source=story']) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(307);
+    expect(response.headers()['location'], path).toBe(INSTAGRAM_URL);
+    expect(response.headers()['cache-control'], path).toBe('no-store');
+  }
+  for (const path of ['/', '/?via=instagram', '/?via=friends', '/?via=Street', '/?via=instagram&via=street', `/events/${night}?via=street`]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
   }
 });
 

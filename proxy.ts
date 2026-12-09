@@ -1,7 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { adminWorkspaceRouteResponse } from "@/lib/admin-venue-workspace";
+import {
+  STREET_CARD_REDIRECT_HEADERS,
+  STREET_CARD_REDIRECT_STATUS,
+  legacyStreetLandingRedirect,
+} from "@/lib/street-card-redirect";
 
 export function proxy(request: NextRequest) {
+  const streetTarget = legacyStreetLandingRedirect(
+    request.nextUrl.pathname,
+    request.nextUrl.searchParams,
+    request.method,
+  );
+  if (streetTarget) {
+    return NextResponse.redirect(new URL(streetTarget, request.url), {
+      status: STREET_CARD_REDIRECT_STATUS,
+      headers: STREET_CARD_REDIRECT_HEADERS,
+    });
+  }
+
   const response = adminWorkspaceRouteResponse(request.nextUrl.pathname);
   if (!response) return NextResponse.next();
   if (response.status === 308) {
@@ -13,9 +30,11 @@ export function proxy(request: NextRequest) {
   );
 }
 
-// Only URL syntax and the legacy alias belong here; founder access stays in RLS.
+// Only URL syntax, legacy aliases and the temporary street-card landing redirect
+// belong here; founder access stays in RLS.
 export const config = {
   matcher: [
+    { source: "/", has: [{ type: "query", key: "via", value: "street" }] },
     "/admin/venues/:venueId",
     "/admin/venues/:venueId/nights/:nightId",
     "/admin/nights/:nightId",
