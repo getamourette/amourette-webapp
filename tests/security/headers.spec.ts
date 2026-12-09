@@ -69,6 +69,12 @@ test('responses built by the proxy and by route handlers are covered', async ({ 
   const redirected = await request.get(`/admin/venues/${id}/nights/${id}`, { headers: bypass, maxRedirects: 0 });
   expect(redirected.status()).toBe(308);
   expectBaseline(redirected);
+  for (const path of ['/carte', '/?via=street']) {
+    const streetRedirect = await request.get(path, { headers: bypass, maxRedirects: 0 });
+    expect(streetRedirect.status(), path).toBe(307);
+    expect(streetRedirect.headers()['cache-control'], path).toBe('no-store');
+    expectBaseline(streetRedirect);
+  }
   // Configured headers replace a handler's own, so the API keeps no-referrer
   // globally. The empty token is refused before any database call.
   const api = await request.post('/api/unsubscribe', { headers: bypass, data: { token: '' } });

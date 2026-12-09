@@ -84,6 +84,9 @@ for (const [path, expected] of [
   ['app/page.tsx', smoke],
   ['app/(landing)/page.tsx', 'tests/validation/api.spec.ts'],
   ['app/(landing)/layout.tsx', 'tests/validation/api.spec.ts'],
+  ['app/carte/route.ts', 'tests/onboarding/landing.spec.ts'],
+  ['app/carte/route.ts', 'tests/security/headers.spec.ts'],
+  ['lib/street-card-redirect.ts', 'tests/onboarding/landing.spec.ts'],
   ['tests/profile/editor-back.spec.ts', 'tests/profile/editor-back.spec.ts'],
 ]) {
   const plan = selectPlan([path]);

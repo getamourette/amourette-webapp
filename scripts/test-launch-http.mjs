@@ -79,10 +79,26 @@ try{
    const {night:recreated}=await fixture(db,{start:'5 days',end:'5 days 4 hours'});
    assert.equal(await reserve('?via=instagram'),`/events/${recreated}?via=instagram`,'the same link follows the recreated night at once');
    await db.query("update venue_nights set terminal_at=clock_timestamp(),terminal_reason='cancelled' where id=$1",[recreated]); }
+ // Dynamic street-card QR (/carte) and temporary legacy card redirect (/?via=street):
+ // both answer 307 with Cache-Control: no-store to Instagram, without touching /events/* or other channels.
+ { const instagram='https://www.instagram.com/amouretteapp/';
+   for(const [method,path] of [['GET','/carte'],['HEAD','/carte'],['GET','/carte?utm_source=card&via=bogus'],['GET','/?via=street'],['HEAD','/?via=street'],['GET','/?utm_source=story&via=street']]){
+     const r=await fetch(`${base}${path}`,{method,redirect:'manual'});
+     assert.equal(r.status,307,`${method} ${path} must answer 307`);
+     assert.equal(r.headers.get('location'),instagram,`${method} ${path} location`);
+     assert.equal(r.headers.get('cache-control'),'no-store',`${method} ${path} cache-control`);
+   }
+   assert.equal((await fetch(`${base}/carte`,{method:'POST',redirect:'manual'})).status,405);
+   for(const path of ['/','/?via=instagram','/?via=friends','/?via=Street','/?via=street%20','/?via=instagram&via=street','/?via=street&via=instagram','/?via=street&via=street']){
+     const r=await fetch(`${base}${path}`,{redirect:'manual'});
+     assert.equal(r.status,200,`${path} must not redirect`);
+   }
+ }
  // The reservation page arrives with its evening: the server HTML already names the venue,
  // never the generic loading screen that flashed before it (the landing button's first screen).
  { const {night:open}=await fixture(db);
    const page=await fetch(`${base}/events/${open}?via=instagram`);assert.equal(page.status,200);
+   assert.equal((await fetch(`${base}/events/${open}?via=street`,{redirect:'manual'})).status,200,'/events/<night>?via=street must not redirect');
    assert.match(page.headers.get('x-robots-tag')??'',/noindex/);assert.equal(page.headers.get('referrer-policy'),'no-referrer');
    const html=await page.text();assert.match(html,/>Test venue<\/h1>/,'Server HTML must name the venue');
    for(const generic of ['Une soirée Amourette','Chargement…','An Amourette evening','Loading…'])assert.equal(html.includes(generic),false,`Server HTML must not paint "${generic}"`);

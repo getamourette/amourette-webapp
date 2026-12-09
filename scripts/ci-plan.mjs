@@ -46,6 +46,7 @@ function suitesFor(path) {
   if (path.startsWith('app/api/launch/') || path.startsWith('app/events/') || path.startsWith('app/reserver/') || path.startsWith('app/reservations/') || path.startsWith('app/survey/') || path.startsWith('app/preview/')
     || path.startsWith('components/booking/') || path === 'components/ReservationQr.tsx'
     || /^lib\/(?:server\/launch-|launch-|booking|cancellation-strings\.|survey-strings\.|reservation-configuration\.)[^/]*$/.test(path)) return operations;
+  if (path.startsWith('app/carte/') || path === 'lib/street-card-redirect.ts') return ['tests/onboarding/landing.spec.ts', 'tests/security/headers.spec.ts'];
   if (path.startsWith('app/legal/') || path.startsWith('app/privacy/') || path.startsWith('app/terms/') || path === 'components/LegalDocument.tsx') return legal;
   if (path === 'app/page.tsx' || path.startsWith('app/(landing)/') || path === 'app/WaitlistForm.tsx' || path.startsWith('app/email-preferences/') || path.startsWith('app/unsubscribe/') || path.startsWith('app/api/email/') || path.startsWith('app/api/unsubscribe/') || ['lib/waitlist.ts', 'lib/email-subscriptions.ts', 'lib/resend-webhook.ts', 'lib/email-transport-policy.ts', 'lib/server/email-delivery.ts', 'lib/server/email-links.ts'].includes(path)) return ['tests/validation/api.spec.ts'];
   // A changed spec runs itself, in any current or future suite folder. Shared
