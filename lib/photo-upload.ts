@@ -20,13 +20,32 @@ export function isPhotoCrop(value: unknown): value is PhotoCrop {
     (area.x as number) >= 0 && (area.y as number) >= 0 && (area.width as number) > 0 && (area.height as number) > 0 &&
     (area.x as number) + (area.width as number) <= 100.000001 && (area.y as number) + (area.height as number) <= 100.000001;
 }
+// The submission RPC recomputes these edges in exact SQL `numeric` from the
+// crop stored as JSON. Float arithmetic disagreed on half-pixel edges and the
+// same photo was refused on every retry (#495). Crops are kept to a millionth of
+// a percent (`quantizePhotoCrop`, applied by the photo route before both uses),
+// so an edge is an exact integer division, rounded half up like SQL `round`.
+const CROP_UNITS = 1_000_000;
+const cropUnits = (value: number) => Math.round(value * CROP_UNITS);
+function cropEdge(size: number, ...values: number[]) {
+  // At most 25e6 px times 2e8 units: an exact integer below 2^53.
+  const scaled = size * values.reduce((sum, value) => sum + cropUnits(value), 0);
+  const remainder = scaled % (100 * CROP_UNITS);
+  return (scaled - remainder) / (100 * CROP_UNITS) + (remainder * 2 >= 100 * CROP_UNITS ? 1 : 0);
+}
+export function quantizePhotoCrop(crop: PhotoCrop): PhotoCrop {
+  const [x, y] = [cropUnits(crop.x), cropUnits(crop.y)];
+  // Rounding must not push a frame that ends at the image edge past 100%.
+  const width = Math.min(cropUnits(crop.width), 100 * CROP_UNITS - x), height = Math.min(cropUnits(crop.height), 100 * CROP_UNITS - y);
+  return { x: x / CROP_UNITS, y: y / CROP_UNITS, width: width / CROP_UNITS, height: height / CROP_UNITS };
+}
 export function photoCropPixels(area: PhotoCrop, width: number, height: number) {
-  const left = Math.min(width - 1, Math.round(width * area.x / 100));
-  const top = Math.min(height - 1, Math.round(height * area.y / 100));
+  const left = Math.min(width - 1, cropEdge(width, area.x));
+  const top = Math.min(height - 1, cropEdge(height, area.y));
   return {
     left, top,
-    width: Math.max(1, Math.min(width, Math.round(width * (area.x + area.width) / 100)) - left),
-    height: Math.max(1, Math.min(height, Math.round(height * (area.y + area.height) / 100)) - top),
+    width: Math.max(1, Math.min(width, cropEdge(width, area.x, area.width)) - left),
+    height: Math.max(1, Math.min(height, cropEdge(height, area.y, area.height)) - top),
   };
 }
 

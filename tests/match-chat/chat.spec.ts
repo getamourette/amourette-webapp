@@ -330,10 +330,10 @@ test("a private block with reason Other needs no explanation", async ({ data, co
   await page.getByTestId("chat-menu").click();
   await page.getByTestId("chat-block-open").click();
   const form = page.getByTestId("chat-block-form");
+  await form.getByRole("button", { name: "Add a reason (optional)", exact: true }).click();
   await form.locator("select").selectOption("other");
   await expect(form.locator("textarea")).toHaveValue("");
   expect(await form.locator("textarea").evaluate((node: HTMLTextAreaElement) => node.required)).toBe(false);
-  page.once("dialog", (dialog) => dialog.accept());
   const response = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/rest/v1/blocks"));
   await form.locator('button[type="submit"]').click();
   expect((await response).ok()).toBe(true);
@@ -345,4 +345,32 @@ test("a private block with reason Other needs no explanation", async ({ data, co
   });
   expect(block.ok()).toBe(true);
   expect(await block.json()).toEqual([{reason:"other",note:null}]);
+});
+
+// The form is the confirmation, as in the room: explanation shown, reason
+// optional, and no browser dialog between the tap and the block.
+test("blocking from the chat is one confirmation, without a browser dialog", async ({ data, contextFor }) => {
+  const venue = await data.venue();
+  const alice = await data.identity("Alice", "woman");
+  const bob = await data.identity("Bob", "man");
+  await data.checkIn(venue, [alice, bob]);
+  const matchId = await data.match(venue, alice, bob);
+  const page = await openChat(await contextFor(alice), matchId);
+  const nativeDialogs: string[] = [];
+  page.on("dialog", (dialog) => { nativeDialogs.push(dialog.message()); void dialog.accept(); });
+  await page.getByTestId("chat-menu").click();
+  await page.getByTestId("chat-block-open").click();
+  const form = page.getByTestId("chat-block-form");
+  await expect(form.getByText("You won’t see each other on Amourette anymore, and your conversations will be closed. This person won’t be told.", { exact: true })).toBeVisible();
+  await expect(form.locator("select")).toHaveCount(0);
+  const response = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/rest/v1/blocks"));
+  await form.getByRole("button", { name: "Block this person", exact: true }).click();
+  expect((await response).ok()).toBe(true);
+  await expect(page.getByTestId("chat-input")).toHaveCount(0);
+  expect(nativeDialogs).toEqual([]);
+  const block = await page.request.get(`${data.env.url}/rest/v1/blocks`, {
+    headers: { apikey: data.env.publishableKey, Authorization: `Bearer ${alice.session.access_token}` },
+    params: { select: 'reason,note', blocker_id: `eq.${alice.id}`, blocked_id: `eq.${bob.id}` },
+  });
+  expect(await block.json()).toEqual([{ reason: "unsafe_behavior", note: null }]);
 });

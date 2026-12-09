@@ -275,6 +275,55 @@ await asUser(bob,async()=>{
   assert.equal((await db.query("select name from storage.objects where bucket_id='profile-photo-sources'")).rows.length,0);
 });
 await assert.rejects(()=>db.query('update photo_versions set round_source_crop=$1 where id=$2',[JSON.stringify({...fullSquare,height:50}),independent.id]),/photo_round_source/);
+// #495: the photo route computes the crop size in JavaScript, the RPC
+// recomputes it in SQL numeric from the stored JSON. Both must agree on every
+// frame, including half-pixel edges: a disagreement refuses the same photo on
+// every retry. Default frames of common phone screenshots and camera photos,
+// as the cropper reports them at zoom 1, then random frames.
+const { quantizePhotoCrop, photoCropPixels, PHOTO_ASPECT, centeredRoundCrop } = await import('../lib/photo-upload.ts');
+const paritySource = path(cropOwner);
+await db.query("insert into storage.objects(bucket_id,name,metadata) values('profile-photo-sources',$1,'{\"size\":100,\"mimetype\":\"image/jpeg\"}')",[paritySource]);
+function defaultFrame(width, height, stageWidth) {
+  // react-easy-crop's computeCroppedArea at zoom 1, centred, with the cropper's objectFit.
+  const stageHeight = stageWidth / PHOTO_ASPECT;
+  const [mediaWidth, mediaHeight] = width / height < PHOTO_ASPECT ? [stageWidth, stageWidth * height / width] : [stageHeight * width / height, stageHeight];
+  const limit = value => Math.min(100, Math.max(0, value));
+  return { x: limit((mediaWidth - stageWidth) / 2 / mediaWidth * 100), y: limit((mediaHeight - stageHeight) / 2 / mediaHeight * 100),
+    width: limit(stageWidth / mediaWidth * 100), height: limit(stageHeight / mediaHeight * 100) };
+}
+let seed = 495;
+const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+const frames = [];
+for (const [width, height] of [[1290, 2796], [1179, 2556], [1170, 2532], [1080, 2400], [1440, 3120], [750, 1334], [3024, 4032], [4032, 3024], [5712, 4284]]) {
+  for (let stage = 240; stage <= 420; stage += 3) frames.push({ width, height, crop: defaultFrame(width, height, stage) });
+}
+for (let i = 0; i < 300; i++) {
+  const width = 1 + Math.floor(random() * 6000), height = 1 + Math.floor(random() * Math.min(6000, 25_000_000 / width));
+  const crop = defaultFrame(width, height, 240 + random() * 200), zoom = 1 + random() * 2;
+  const w = crop.width / zoom, h = crop.height / zoom;
+  frames.push({ width, height, crop: { x: crop.x + random() * (100 - crop.x - w), y: crop.y + random() * (100 - crop.y - h), width: w, height: h } });
+}
+const refused = [];
+for (const { width, height, crop: raw } of frames) {
+  // Exactly what app/api/profile-photo/route.ts sends: quantized crops, sizes from photoCropPixels.
+  const crop = quantizePhotoCrop(raw), round = quantizePhotoCrop(centeredRoundCrop(width, height));
+  const image = photoCropPixels(crop, width, height), roundPixels = photoCropPixels(round, width, height);
+  const output = path(cropOwner), roundPath = path(cropOwner).replace('.jpg', '.png');
+  await db.exec('begin');
+  try {
+    for (const [bucket, key] of [['profile-photos', output], ['profile-photo-rounds', roundPath]]) {
+      await db.query("insert into storage.objects(bucket_id,name,metadata) values($1,$2,'{\"size\":100,\"mimetype\":\"image/png\"}')", [bucket, key]);
+    }
+    await db.query('select public.submit_profile_photo_framing($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) id',
+      [cropOwner, output, (await state(cropOwner)).revision, paritySource, width, height, image.width, image.height,
+        roundPath, JSON.stringify(round), Math.min(roundPixels.width, roundPixels.height), JSON.stringify(crop)]);
+  } catch (error) {
+    refused.push(`${width}x${height} ${JSON.stringify(raw)}: ${error.message}`);
+  } finally { await db.exec('rollback'); }
+}
+assert.deepEqual(refused.slice(0, 5), [], `${refused.length} of ${frames.length} frames refused by SQL`);
+await db.query('delete from storage.objects where name=$1', [paritySource]);
+console.log(`Crop parity: ${frames.length} frames sized by the route are accepted by the SQL recomputation.`);
 await db.query("update storage.objects set created_at=now()-interval '2 days' where bucket_id in ('profile-photo-sources','profile-photo-rounds')");
 assert.ok(!(await db.query('select public.expired_profile_photo_round_paths() path')).rows.some(row=>row.path===independent.path));
 assert.deepEqual((await db.query('select public.expired_profile_photo_source_paths() path')).rows,[]);

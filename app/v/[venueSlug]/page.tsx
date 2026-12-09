@@ -43,7 +43,7 @@ import {
 } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
 import { EmptyLiveRoom } from "./EmptyLiveRoom";
-import { emptyRoomVariant, feedTransition } from "@/lib/empty-room";
+import { emptyRoomVariant, feedTransition, firstArrival, keepFeedOrder } from "@/lib/empty-room";
 import { PreLaunchWaitingRoom } from "./PreLaunchWaitingRoom";
 import { InstagramCard } from "./RoomCards";
 import { Modal } from "@/components/ui/modal";
@@ -69,9 +69,10 @@ const PUBLIC_COLUMNS = "id, first_name, photo_url, bio";
 
 // A room candidate is a public profile plus its check-in time. "Just arrived"
 // is computed at fetch time (render must stay pure) and re-derived on a slow
-// interval so the tag expires even in a quiet room. The feed is ordered by
-// arrival (oldest first): new people append at the bottom, so the list never
-// reshuffles under the thumb.
+// interval so the tag expires even in a quiet room. The first read is ordered
+// by arrival (oldest first); later reads keep the profiles already shown in
+// place and append anyone new, including a guest who comes back visible with an
+// early check-in (keepFeedOrder), so the list never reshuffles under the thumb.
 type Candidate = PublicProfile & { checkedInAt: string; justArrived: boolean; venueNightId: string; likeToken: string };
 
 type GestureHeart = {
@@ -413,6 +414,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   const feedIdsRef = useRef<string[]>([]);
   const anchorIdRef = useRef<string | null>(null);
   const arrivalCueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const arrivalTargetRef = useRef<string | null>(null);
   const feedDrainedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -465,6 +467,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     setExpandedId(null);
     setMenuTargetId(null);
     setArrivalCue(false);
+    arrivalTargetRef.current = null;
     setFeedDrained(false);
     if (arrivalCueTimerRef.current) clearTimeout(arrivalCueTimerRef.current);
     if (feedDrainedTimerRef.current) clearTimeout(feedDrainedTimerRef.current);
@@ -690,7 +693,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
       }
       if (ownerState) setMe(previous => previous && previous.first_name === ownerState.first_name && previous.bio === ownerState.bio && previous.photo_url === ownerState.photo_url ? previous : ownerState);
       setStatus(presenceState.data.is_visible ? 'ready' : 'invisible');
-      setCandidates(presenceState.data.is_visible ? nextCandidates : []);
+      const visibleNow = presenceState.data.is_visible;
+      setCandidates(previous => visibleNow ? keepFeedOrder(previous, nextCandidates) : []);
       if (presenceState.data.is_visible) {
         setFeedLoadedNightId(venueNightRef.current?.venue_night_id ?? null);
       }
@@ -1062,7 +1066,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         }
         const feedSettled = feedGeneration === participantGeneration();
 
-        setCandidates(feedSettled ? candidatesData : []);
+        setCandidates(previous => feedSettled ? keepFeedOrder(previous, candidatesData) : []);
         if (isVisible && feedSettled) setFeedLoadedNightId(venueNightId);
         setRoomCount(roomCountData);
         setLikedIds(new Set((myLikes ?? []).map((l) => l.liked_id)));
@@ -1446,9 +1450,16 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     }
     const transition = feedTransition(prevIds, ids);
     if (transition === "arrival") {
+      // The cue leads to the first profile not seen yet: keep an earlier target
+      // while its cue is still showing and the profile is still here.
+      const target = arrivalTargetRef.current;
+      if (!target || !ids.includes(target)) arrivalTargetRef.current = firstArrival(prevIds, ids);
       setArrivalCue(true);
       if (arrivalCueTimerRef.current) clearTimeout(arrivalCueTimerRef.current);
-      arrivalCueTimerRef.current = setTimeout(() => setArrivalCue(false), 5_000);
+      arrivalCueTimerRef.current = setTimeout(() => {
+        arrivalTargetRef.current = null;
+        setArrivalCue(false);
+      }, 5_000);
     }
     // The other direction (#118): the feed drained under the thumb, because the
     // last profile left, blocked us, or turned into a match. The empty room
@@ -1490,7 +1501,9 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
 
   function jumpToNewestArrival() {
     const el = feedRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    const index = arrivalTargetRef.current ? feedIdsRef.current.indexOf(arrivalTargetRef.current) : -1;
+    if (el) el.scrollTo({ top: index >= 0 ? index * el.clientHeight : el.scrollHeight, behavior: "smooth" });
+    arrivalTargetRef.current = null;
     setArrivalCue(false);
   }
 
@@ -2644,7 +2657,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               id="room-overflow-menu"
               inert={!roomMenuOpen}
               aria-hidden={!roomMenuOpen}
-              className={`night-panel absolute right-0 z-50 mt-2 grid w-56 origin-top-right gap-2 p-2 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
+              className={`night-panel absolute right-0 z-50 mt-2 grid max-h-[calc(100dvh-7rem)] w-56 max-w-[calc(100vw-2rem)] origin-top-right overflow-y-auto overscroll-contain gap-2 p-2 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
                 roomMenuOpen
                   ? "visible translate-y-0 scale-100 opacity-100"
                   : "invisible pointer-events-none -translate-y-1 scale-[0.96] opacity-0"
@@ -2655,7 +2668,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
                 <>
                   <p
                     data-testid="room-menu-profile-name"
-                    className="min-w-0 break-all whitespace-normal px-2 pt-1 font-label text-[10px] leading-snug uppercase tracking-[0.2em] text-taupe"
+                    className="min-w-0 whitespace-normal px-2 pt-1 font-label [overflow-wrap:anywhere] text-[10px] leading-snug uppercase tracking-[0.2em] text-taupe"
                   >
                     {publishedName(currentCandidate.first_name, locale)}
                   </p>
@@ -2975,7 +2988,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           <div className="reveal-ground pointer-events-none absolute inset-0" />
           <div className="room-grain pointer-events-none absolute inset-0" />
 
-          <div className="relative z-10 flex flex-1 flex-col px-6 pt-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+          {/* Scrolls when the text is very large, so both exits stay reachable. */}
+          <div data-testid="match-reveal-content" className="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 pt-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
             <BrandLogo className="mx-auto" />
 
             <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -3018,7 +3032,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               </div>
 
               <p className="night-kicker text-blush">{s.matchKicker}</p>
-              <h2 className="wordmark mt-4 text-[2.75rem] font-medium italic leading-none text-cream">
+              <h2 className="wordmark mt-4 text-[min(2.75rem,12vw)] font-medium italic leading-none text-cream">
                 {s.matchTitle}
               </h2>
               <hr className="hairline my-6 w-[60px]" />
@@ -3027,7 +3041,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               </p>
             </div>
 
-            <div className="grid w-full max-w-xs gap-3 self-center">
+            <div className="grid w-full max-w-xs shrink-0 gap-3 self-center">
               <Link
                 href={`/chat/${newMatch.id}`}
                 className="night-button w-full bg-cream px-5 py-4 text-center text-red-deep transition-transform active:scale-[0.97]"
@@ -3286,7 +3300,7 @@ function RoomFeedCard({
         )}
         <h2
           data-testid="room-profile-name"
-          className={`wordmark mx-auto line-clamp-2 max-w-full overflow-hidden break-all pb-[0.1em] leading-[1.02] text-cream ${
+          className={`wordmark mx-auto line-clamp-2 max-w-full overflow-hidden pb-[0.1em] [overflow-wrap:anywhere] leading-[1.02] text-cream ${
             Array.from(publishedName(c.first_name, locale)).length <= 18
               ? "text-[3.25rem]"
               : Array.from(publishedName(c.first_name, locale)).length <= 24
