@@ -386,3 +386,23 @@ for (const stalled of ['conversion', 'upload'] as const) test(`a HEIC draft the 
     };
   }), userId)).toBe(true);
 });
+
+// #495: a source above the server's 25 Mpx limit used to pass selection and
+// cropping, then fail the final save with a "try again" that never works.
+for (const [format, type] of [['jpeg', 'image/jpeg'], ['png', 'image/png'], ['webp', 'image/webp']] as const) {
+  test(`a ${format} photo above the pixel limit is refused at selection with a clear message`, async ({ page }) => {
+    await stubBackend(page, () => false);
+    await page.goto(`/profile?venue=${venue}`);
+    await page.getByPlaceholder('First name', { exact: true }).fill('Door');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const huge = await sharp({ create: { width: 5000, height: 5001, channels: 3, background: '#836b5a' } }).toFormat(format).toBuffer();
+    await page.locator('input[type=file]').setInputFiles({ name: `huge.${format}`, mimeType: type, buffer: huge });
+    await expect(page.getByText(s.photoTooManyPixels, { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // Another photo still opens the crop.
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'portrait.png', mimeType: 'image/png', buffer: await sharp('public/test-profiles/portrait-1.svg').png().toBuffer(),
+    });
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Next', exact: true })).toBeVisible();
+  });
+}

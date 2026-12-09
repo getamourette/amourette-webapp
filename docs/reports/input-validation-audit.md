@@ -3380,3 +3380,10 @@ later projection no longer names them, and emptied on every account change and
 when the guest leaves or the night ends. Nothing is read from or written to
 browser storage. Storage downloads keep their fresh nonce and `no-store`, and
 Storage RLS remains authoritative for every download.
+
+
+### Photo pixel count checked at selection (#495, 2026-12-09)
+
+| Input | Contract | Enforcement and feedback |
+| --- | --- | --- |
+| Selected photo file (onboarding, editor, "Choose another photo") | Unchanged type, size and 25-million-pixel bounds. For JPEG, PNG and WebP the browser reads the pixel size the header declares (JPEG frame header, PNG `IHDR`, WebP `VP8 `/`VP8L`/`VP8X`) from the first 512 KiB, without decoding, in `photoHeaderSize` of `lib/photo-dimensions.ts`. Width times height above `MAX_PHOTO_PIXELS` (25,000,000, the server's `limitInputPixels`) is refused before the crop opens. A header that cannot be read, or that does not match the declared type, is not refused here. HEIC keeps its server conversion path. | Browser refusal at selection with `photoTooManyPixels` ("This photo is too big to send. Choose another one."); the crop does not open and another photo can be chosen at once. The server stays authoritative: `validatePhotoContent` still refuses the same sources. `scripts/test-photo-dimensions.mts` compares the header size with sharp for every format and variant, and checks that 5000x5000 passes and 5000x5001 is refused by both the selection check and the server; `tests/profile/door-onboarding.spec.ts` covers the refusal at selection for each format. |
