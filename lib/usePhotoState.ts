@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { photos } from './photo-client';
 import type { PhotoState, PhotoVersion } from './photo-moderation';
 import { PHOTO_REFRESH_EVENT, requestPhotoRetry } from './photo-refresh';
-export { PHOTO_REFRESH_EVENT, PHOTO_RESET_EVENT, photoGeneration, invalidatePhotos, requestPhotoRetry, retryPhotosIfNeeded } from './photo-refresh';
+export { PHOTO_REFRESH_EVENT, PHOTO_RESET_EVENT, photoGeneration, invalidatePhotos, requestPhotoRetry, retryPhotosIfNeeded, confirmPhotoRevision, doubtPhotoRevision } from './photo-refresh';
 export function usePhotoState(userId: string | null) {
   const [state, setState] = useState<PhotoState | null>(null);
   const [versions, setVersions] = useState<PhotoVersion[]>([]);

@@ -548,8 +548,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         venueNightId: row.venue_night_id,
         likeToken: row.like_token,
       }));
-      // On arrival, start the first card's photo before the room renders (#640).
-      if (profiles[0] && !knowsProfile(profiles[0].id)) prefetchProfilePhoto(profiles[0].id, false);
       return profiles;
     },
     []
@@ -1042,6 +1040,10 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             loadMatches(venueRow.id, user.id),
           ]);
         if (signal.aborted) return;
+        // On arrival, start the first card's photo before the room renders. A
+        // match is not a card: its portrait is not loaded for nothing (#640).
+        const firstCard = firstFeed.find(candidate => !matchState.matches.some(match => match.other.id === candidate.id));
+        if (firstCard && !knowsProfile(firstCard.id)) prefetchProfilePhoto(firstCard.id, false);
         let candidatesData = firstFeed;
         // Counted from the end of the first load: a slow network must not use
         // the allowance up before a single re-read.

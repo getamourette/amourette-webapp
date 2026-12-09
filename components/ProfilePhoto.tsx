@@ -23,7 +23,7 @@ export function prefetchProfilePhoto(profileId: string, circular = true) {
     const source = round ? data.roundSource : data?.source;
     const path = source ? photoStoragePath(source) : null;
     const key = photoAssetKey(bucket, source);
-    return path && key ? loadPhoto(key, () => downloadPhoto(path, bucket), profileId) : null;
+    return path && key ? loadPhoto(key, signal => downloadPhoto(path, bucket, signal), profileId) : null;
   }).catch(() => undefined);
 }
 
@@ -50,12 +50,14 @@ export function ProfilePhoto({ src, profileId, ownProfileSource = false, circula
     const target = element.current;
     const start = () => { if (!disposed) setInView(true); };
     const visible = new IntersectionObserver(entries => {
-      // A card only touching the screen edge is not on screen yet.
+      // A card only touching the screen edge is not on screen yet. The second
+      // threshold reports the moment it really enters: with the default one a
+      // card first seen touching the edge would never be reported again.
       if (entries.some(entry => entry.intersectionRatio > 0)) start();
-    });
+    }, { threshold: [0, 0.01] });
     const near = new IntersectionObserver(entries => {
       const entry = entries.find(item => item.isIntersecting);
-      if (entry) { near.disconnect(); void whenPhotoDownloadsIdle(Math.abs(entry.boundingClientRect.top)).then(start); }
+      if (entry) { near.disconnect(); void whenPhotoDownloadsIdle(Math.abs(entry.boundingClientRect.top), () => !disposed).then(start); }
     }, { root: scrollParent(target), rootMargin: '200% 0px' });
     visible.observe(target);
     near.observe(target);
@@ -107,8 +109,9 @@ export function ProfilePhoto({ src, profileId, ownProfileSource = false, circula
               const guessPath = guess ? photoStoragePath(guess) : null;
               const guessKey = photoAssetKey(guessBucket, guess);
               // A failed early download asks for a retry at once, as the main path
-              // would: its projection read may fail with it and return first.
-              if (guessPath && guessKey) void loadPhoto(guessKey, () => downloadPhoto(guessPath, guessBucket), profileId).catch(() => requestPhotoRetry());
+              // would: its projection read may fail with it and return first. One
+              // stopped by a newer generation is already being retried.
+              if (guessPath && guessKey) void loadPhoto(guessKey, signal => downloadPhoto(guessPath, guessBucket, signal), profileId).catch(() => { if (generation === photoGeneration()) requestPhotoRetry(); });
             }
             const query = () => photos.rpc('profile_photo_presentation', { p_profile: profileId });
             const recheckPresentation = async (): Promise<PresentationRead> => {
@@ -164,7 +167,7 @@ export function ProfilePhoto({ src, profileId, ownProfileSource = false, circula
               ? reviewDownload(path, epoch)
               : usesPresentation && profileId && assetKey
                 // Shared across screens; a refusal or failure is never kept.
-                ? loadPhoto(assetKey, () => downloadPhoto(path, bucket), profileId)
+                ? loadPhoto(assetKey, signal => downloadPhoto(path, bucket, signal), profileId)
                 : downloadPhoto(path, bucket, controller.signal)).catch(() => undefined);
             if (!isCurrent()) return;
             if (data === undefined) {

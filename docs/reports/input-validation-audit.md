@@ -3357,8 +3357,11 @@ No new input. The `profile_photo_presentation` projection keeps its runtime
 checks (`source` string, `roundCrop` through `isPhotoCrop`, `roundSource` string;
 anything else is no projection), now in `parsePresentation` of
 `lib/photo-cache.ts`. A projection is read at most once per profile and photo
-generation and is shared by every screen of that generation; a transient error
-(status 0, 408, 429, 5xx) is not recorded and retries as before. Downloaded
+generation and is shared by every screen of that generation, and only while the
+participant revision (`my_participant_revision`, unchanged contract) was confirmed
+less than 45 s ago with no signal or recovery since; otherwise every screen reads
+it again. A transient error (status 0, 408, 429, 5xx) is not recorded and retries
+as before. Downloaded
 images are kept as in-memory `Blob`s keyed by bucket and immutable Storage path
 (the same `photoStoragePath` validation), bounded to 64 entries, evicted when a
 later projection no longer names them, and emptied on every account change and

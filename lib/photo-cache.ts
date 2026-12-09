@@ -1,5 +1,5 @@
 // @ts-expect-error -- Node type-stripping tests resolve explicit extensions.
-import { PHOTO_RESET_EVENT, photoGeneration } from './photo-refresh.ts';
+import { PHOTO_RESET_EVENT, photoGeneration, photoRevisionConfirmed } from './photo-refresh.ts';
 // @ts-expect-error -- Node type-stripping tests resolve explicit extensions.
 import { PHOTO_ROUND_BUCKET, isPhotoCrop, type PhotoCrop } from './photo-upload.ts';
 // @ts-expect-error -- Node type-stripping tests resolve explicit extensions.
@@ -13,10 +13,11 @@ import { photoStoragePath } from './photo-moderation.ts';
 // screen. Any participant revision (refusal, replacement, block, departure,
 // night end) starts a new generation, so the projection is read again before a
 // cached image is reused; a missing or different projection evicts that
-// profile's bytes. Image paths are immutable, so the bytes of an authorized path
-// never need a second download. Nothing is written to browser storage. The
-// cache is emptied on every account change and when the night ends or the guest
-// leaves.
+// profile's bytes. That trust also needs a recently confirmed participant
+// revision: while the revision cannot be read, every new screen asks the server.
+// Image paths are immutable, so the bytes of an authorized path never need a
+// second download. Nothing is written to browser storage. The cache is emptied
+// on every account change and when the night ends or the guest leaves.
 
 export type Presentation = { source: string | null; roundCrop?: PhotoCrop; roundSource?: string };
 export type PresentationRead = { data: Presentation | null; error: boolean; status: number };
@@ -29,7 +30,7 @@ const presentations = new Map<string, Verified>();
 const pendingPresentations = new Map<string, { generation: number; promise: Promise<PresentationRead> }>();
 const bytes = new Map<string, Blob>();
 const owners = new Map<string, string>();
-const downloads = new Map<string, { generation: number; request: Promise<Blob | null> }>();
+const downloads = new Map<string, { generation: number; request: Promise<Blob | null>; controller: AbortController }>();
 // Bumped when a profile is forgotten: a download started before must not be kept.
 const forgotten = new Map<string, number>();
 let cacheEpoch = 0;
@@ -86,7 +87,7 @@ export function knowsProfile(profileId: string) { return presentations.has(profi
 
 export function verifiedPresentation(profileId: string): Presentation | null | undefined {
   const known = presentations.get(profileId);
-  if (!known || known.generation !== photoGeneration()) return undefined;
+  if (!known || known.generation !== photoGeneration() || !photoRevisionConfirmed()) return undefined;
   return known.value.source ? known.value : null;
 }
 
@@ -100,8 +101,10 @@ export function readPresentation(profileId: string, read: () => PromiseLike<{ da
   const epoch = cacheEpoch;
   const promise = Promise.resolve(read()).then(({ data, error, status }): PresentationRead => {
     const value = error ? null : parsePresentation(data);
-    // A transient failure is not a decision: nothing is recorded.
-    if (!error && epoch === cacheEpoch) rememberPresentation(profileId, value, generation);
+    // A transient failure is not a decision: nothing is recorded. Nor is a late
+    // answer from an older generation, which must not replace a newer one.
+    const newer = (presentations.get(profileId)?.generation ?? -1) > generation;
+    if (!error && epoch === cacheEpoch && !newer) rememberPresentation(profileId, value, generation);
     return { data: value, error: Boolean(error), status };
   }).finally(() => {
     if (pendingPresentations.get(profileId)?.promise === promise) pendingPresentations.delete(profileId);
@@ -119,18 +122,20 @@ export function cachedPhoto(key: string): Blob | undefined {
 }
 
 // Download an immutable image once; callers of the same photo generation share
-// the transfer. A newer generation never joins an older transfer: it asks
-// Storage again, so a refusal in between is always seen. A refusal (null) or a
-// failure (rejection) is never cached.
-export function loadPhoto(key: string, download: () => Promise<Blob | null>, profileId?: string): Promise<Blob | null> {
+// the transfer. A newer generation never joins an older transfer: it stops it
+// and asks Storage again, so a refusal in between is always seen and a stalled
+// transfer is replaced. A refusal (null) or a failure (rejection) is never cached.
+export function loadPhoto(key: string, download: (signal: AbortSignal) => Promise<Blob | null>, profileId?: string): Promise<Blob | null> {
   const cached = cachedPhoto(key);
   if (cached) return Promise.resolve(cached);
   const generation = photoGeneration();
   const existing = downloads.get(key);
   if (existing?.generation === generation) return existing.request;
+  existing?.controller.abort();
+  const controller = new AbortController();
   const epoch = cacheEpoch;
   const profileEpoch = profileId ? forgotten.get(profileId) ?? 0 : 0;
-  const request = download().then(blob => {
+  const request = download(controller.signal).then(blob => {
     const current = epoch === cacheEpoch && (!profileId || (forgotten.get(profileId) ?? 0) === profileEpoch);
     if (blob && current && allowed(profileId, key)) {
       bytes.set(key, blob);
@@ -142,16 +147,20 @@ export function loadPhoto(key: string, download: () => Promise<Blob | null>, pro
     if (downloads.get(key)?.request === request) downloads.delete(key);
     releaseNext();
   });
-  downloads.set(key, { generation, request });
+  downloads.set(key, { generation, request, controller });
   return request;
 }
 
-const idleWaiters: Array<{ rank: number; resolve: () => void }> = [];
+const idleWaiters: Array<{ rank: number; wanted: () => boolean; resolve: () => void }> = [];
 let releasing = false;
 // Off-screen photos load nearest first, one at a time, and only while nothing
 // else downloads: the photo being looked at keeps the whole connection. On a
 // weak network that brings the first photo of the room sooner.
 function releaseNext() {
+  // A photo that started by coming on screen, or left the page, takes no turn.
+  for (let index = idleWaiters.length - 1; index >= 0; index--) {
+    if (!idleWaiters[index].wanted()) idleWaiters.splice(index, 1);
+  }
   if (releasing || downloads.size || !idleWaiters.length) return;
   const nearest = idleWaiters.reduce((best, waiter, index) => waiter.rank < idleWaiters[best].rank ? index : best, 0);
   releasing = true;
@@ -160,10 +169,10 @@ function releaseNext() {
   setTimeout(() => { releasing = false; releaseNext(); }, 100);
 }
 // Resolves when a nearby photo may start downloading, smallest `rank` (distance
-// from the screen) first.
-export function whenPhotoDownloadsIdle(rank = 0): Promise<void> {
+// from the screen) first. `wanted` turns false when the caller no longer waits.
+export function whenPhotoDownloadsIdle(rank = 0, wanted: () => boolean = () => true): Promise<void> {
   return new Promise(resolve => {
-    idleWaiters.push({ rank, resolve });
+    idleWaiters.push({ rank, wanted, resolve });
     // A photo that came on screen in the same frame starts its download first.
     setTimeout(releaseNext, 100);
   });

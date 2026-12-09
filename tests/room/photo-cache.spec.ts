@@ -24,6 +24,16 @@ async function widthsUntil(page: Page, selector: string, until: number) {
   return widths;
 }
 
+// Holds the page's own 30 s rereads until `resumePolls`, so a step that provokes
+// a failure knows that only its own action reread the data.
+function holdPolls() {
+  const real = window.setInterval;
+  window.setInterval = ((handler: TimerHandler, ms?: number, ...rest: unknown[]) => real(
+    typeof handler === 'function' && ms === 30_000 ? () => { if (sessionStorage.getItem('polls') === 'on') handler(...rest); } : handler, ms, ...rest,
+  )) as typeof window.setInterval;
+}
+const resumePolls = (page: Page, on: boolean) => page.evaluate(on => { if (on) sessionStorage.setItem('polls', 'on'); else sessionStorage.removeItem('polls'); }, on);
+
 async function enterRoom(page: Page, slug: string) {
   await page.goto(`/v/${slug}`);
   await expect(page.getByTestId('profile-feed').or(page.getByTestId('match-stack')).first()).toBeVisible({ timeout: 30_000 });
@@ -44,6 +54,7 @@ test('a photo seen tonight reopens without a second download, and never after a 
 
   const context = await contextFor(alice);
   await context.addInitScript(() => { try { localStorage.setItem('amourette-room-hint-dismissed', '1'); } catch { /* opaque origin */ } });
+  await context.addInitScript(holdPolls);
   const page = await context.newPage();
   const downloads: string[] = [];
   page.on('request', request => { if (request.url().includes('/storage/v1/object/')) downloads.push(new URL(request.url()).pathname); });
@@ -67,13 +78,22 @@ test('a photo seen tonight reopens without a second download, and never after a 
     await expect(card.locator('span[role=img][aria-label="Carl"]')).toBeVisible();
     await expect(card.locator('img[alt="Carl"]')).toHaveCount(0);
     expect(carlFailures).toBeGreaterThan(0);
-    // The network comes back: the next retry downloads the photo again.
+    // Alice's own arrival still rereads photos for a moment: wait until it is over.
+    let seen = -1;
+    await expect.poll(() => { const before = seen; seen = downloadsOf(carlPath); return seen === before; }, { intervals: [2500], timeout: 30_000 }).toBe(true);
+    // The network comes back. The page's periodic rereads are held and nobody
+    // signals Alice any more: nothing asks for the photo again by itself.
     carlOffline = false;
+    const asked = downloadsOf(carlPath);
+    await page.waitForTimeout(1500);
+    expect(downloadsOf(carlPath)).toBe(asked);
+    // Only this recovery event does.
     await page.evaluate(() => window.dispatchEvent(new Event('online')));
     // The retry first rereads the participant revision, a database round trip.
     await expect(card.locator('img[alt="Carl"]')).toHaveJSProperty('naturalWidth', 360, { timeout: 30_000 });
     // A failure is not remembered: the photo was asked for again after it.
     expect(downloadsOf(carlPath)).toBeGreaterThan(carlFailures);
+    await resumePolls(page, true);
   });
 
   await test.step('the chat header, the profile sheet and the room again reuse it', async () => {
@@ -107,10 +127,33 @@ test('a photo seen tonight reopens without a second download, and never after a 
   });
 
   await test.step('a refused photo is not shown again from memory', async () => {
+    // The API stops answering: the phone still hears that something changed
+    // but can read neither its participant revision nor the chat's own data,
+    // so nothing but the photo memory decides what a new screen shows.
+    await resumePolls(page, false);
+    let revisionDown = true, revisionAttempts = 0;
+    await page.route('**/rest/v1/**', route => {
+      if (!revisionDown) return route.continue();
+      if (route.request().url().includes('/rpc/my_participant_revision')) revisionAttempts++;
+      return route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"unavailable"}' });
+    });
     // A founder refuses the photo Bob now shows.
     const current = (await data.service.from('photo_state').select('displayed_id, revision').eq('profile_id', bob.id).single()).data!;
     expect((await reviewer.rpc('decide_profile_photo', { p_owner: bob.id, p_version: current.displayed_id!, p_expected_revision: current.revision, p_action: 'rejected', p_reason: 'face_unclear' })).error).toBeNull();
-    await expect(page.locator(`${header} img`)).toHaveCount(0);
+    // The signal arrived and the revision read failed.
+    await expect.poll(() => revisionAttempts, { timeout: 30_000 }).toBeGreaterThan(0);
+    // A screen opened now asks the server instead of trusting memory, and
+    // shows no photo while the server cannot answer.
+    await page.locator(header).click();
+    await expect(page.locator(sheet)).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.locator(`${sheet} img`)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    // The API answers again: the photo leaves every screen.
+    revisionDown = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await resumePolls(page, true);
+    await expect(page.locator(`${header} img`)).toHaveCount(0, { timeout: 30_000 });
     await page.getByRole('link', { name: 'Back to tonight' }).first().click();
     await expect(chatLink).toBeVisible();
     await expect(chatLink.locator('img')).toHaveCount(0);
@@ -122,6 +165,44 @@ test('a photo seen tonight reopens without a second download, and never after a 
     await page.waitForTimeout(1000);
     await expect(page.locator(`${header} img, ${sheet} img`)).toHaveCount(0);
   });
+});
+
+test('a card swiped onto while another photo downloads starts its own download at once', async ({ data, contextFor }) => {
+  test.setTimeout(120_000);
+  const venue = await data.venue();
+  const alice = await data.identity('Alice', 'woman');
+  const bob = await data.identity('Bob', 'man', undefined, await portrait(390, 845, '#8d354d'));
+  const carl = await data.identity('Carl', 'man', undefined, await portrait(360, 780, '#35648d'));
+  await data.checkIn(venue, [alice, bob, carl]);
+  const paths = [bob, carl].map(async person => (await data.service.from('profiles').select('photo_url').eq('id', person.id).single()).data!.photo_url!);
+  const [bobPath, carlPath] = await Promise.all(paths);
+  const context = await contextFor(alice);
+  await context.addInitScript(() => { try { localStorage.setItem('amourette-room-hint-dismissed', '1'); } catch { /* opaque origin */ } });
+  const page = await context.newPage();
+  // A slow network: Storage answers nothing until released, so the first
+  // card's photo is still downloading when the guest swipes.
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const asked: string[] = [];
+  await page.route('**/storage/v1/object/**', async route => {
+    asked.push(new URL(route.request().url()).pathname);
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  const askedFor = (path: string) => asked.some(url => url.endsWith(path));
+  await enterRoom(page, venue.slug);
+  await expect.poll(() => askedFor(bobPath) || askedFor(carlPath), { timeout: 30_000 }).toBe(true);
+  const next = askedFor(bobPath) ? carlPath : bobPath;
+  // The card below waits its turn while the photo on screen downloads.
+  await page.waitForTimeout(1500);
+  expect(askedFor(next)).toBe(false);
+  // Swiped onto, it is on screen: its photo starts without waiting.
+  const feed = page.getByTestId('profile-feed');
+  await feed.evaluate(element => element.scrollBy(0, element.clientHeight));
+  await expect.poll(() => askedFor(next), { timeout: 10_000 }).toBe(true);
+  release();
+  await expect(feed.locator('img[alt="Bob"]')).toHaveJSProperty('naturalWidth', 390, { timeout: 30_000 });
+  await expect(feed.locator('img[alt="Carl"]')).toHaveJSProperty('naturalWidth', 360, { timeout: 30_000 });
 });
 
 test('after sending a new photo, the editor keeps it on screen until the stored one is ready', async ({ data, contextFor }) => {
