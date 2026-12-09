@@ -1994,7 +1994,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           {s.feedbackBeforeLeaving}
         </button>
       )}
-      {errorMsg && <p className="mt-4 text-sm text-blush" role="alert">{errorMsg}</p>}
+      {errorMsg && <p className="night-alert mt-4" role="alert">{errorMsg}</p>}
       <div className="mt-6 grid gap-3">
         <button
           type="button"
@@ -2115,7 +2115,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               </p>
             )}
             {errorMsg && (
-              <p className="mt-3 text-sm text-blush">{errorMsg}</p>
+              <p className="night-alert mt-3">{errorMsg}</p>
             )}
             <div className="mt-6 grid gap-3">
               {/* Safety action — never red. A cream-filled affirmative on bordeaux. */}
@@ -2176,7 +2176,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             aria-invalid={feedbackError ? true : undefined}
             className="night-input w-full resize-y p-3 text-sm" />
           <p id="venue-feedback-count" className="night-muted text-xs">{Array.from(feedbackBody.trim()).length}/{VENUE_FEEDBACK_MAX_LENGTH}</p>
-          {feedbackError && <p id="venue-feedback-error" className="text-sm text-blush" role="alert">{feedbackError}</p>}
+          {feedbackError && <p id="venue-feedback-error" className="night-alert" role="alert">{feedbackError}</p>}
           <button type="submit" disabled={feedbackPending || feedbackAlreadySent}
             className="night-button night-button-primary px-5 py-3 disabled:opacity-60">
             {feedbackPending ? s.feedbackSending : s.feedbackSubmit}
@@ -2398,7 +2398,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
                     aria-invalid={departedError ? true : undefined}
                     className="night-input w-full resize-y p-3 text-sm" />
                   <p id="departed-feedback-count" className="night-muted text-xs">{Array.from(departedBody.trim()).length}/{VENUE_FEEDBACK_MAX_LENGTH}</p>
-                  {departedError && <p id="departed-feedback-error" className="text-sm text-blush" role="alert">{departedError}</p>}
+                  {departedError && <p id="departed-feedback-error" className="night-alert" role="alert">{departedError}</p>}
                   <button type="submit" disabled={departedState === "sending"}
                     className="night-button night-button-secondary px-5 py-3 disabled:opacity-60">
                     {departedState === "sending" ? s.feedbackSending : s.feedbackSubmit}
@@ -2479,7 +2479,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             {s.reportSomeone}
           </button>
           {errorMsg && (
-            <p className="mt-4 text-sm text-blush" role="alert">
+            <p className="night-alert mt-4" role="alert">
               {errorMsg}
             </p>
           )}
@@ -3103,7 +3103,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
               />
               <span>{s.blockAlsoReport}</span>
             </label>
-            {errorMsg && <p className="mt-3 text-sm text-blush">{errorMsg}</p>}
+            {errorMsg && <p className="night-alert mt-3">{errorMsg}</p>}
             <div className="mt-6 grid gap-3">
               <button
                 type="submit"

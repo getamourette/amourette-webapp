@@ -108,7 +108,7 @@ export function PreLaunchWaitingRoom({
               {s.leave}
             </button>
             {errorMessage && (
-              <p className="text-center text-sm text-blush" role="alert">
+              <p className="night-alert" role="alert">
                 {errorMessage}
               </p>
             )}
