@@ -2839,6 +2839,20 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             )}
           </div>
         )}
+        {/* Someone new appended below: a cue, never a shift under the thumb.
+            It sits in the header column, so it always starts under the live
+            count and the match row however tall they grow. */}
+        {arrivalCue && !showRoomHint && visible.length > 0 && (
+          <div className={`flex justify-center px-5 ${matches.length > 0 ? "mt-2" : "-mt-2"}`}>
+            <button
+              type="button"
+              onClick={jumpToNewestArrival}
+              className="night-pill pointer-events-auto max-w-full rounded-full bg-velvet/70 px-3 py-1.5 backdrop-blur"
+            >
+              {s.newArrivalCue}
+            </button>
+          </div>
+        )}
         </div>
 
         {/* Transient error, floated below the chrome so nothing shifts layout. */}
@@ -2923,26 +2937,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
                 />
               );
             })}
-          </div>
-        )}
-
-        {/* Someone new appended below: a cue, never a shift under the thumb.
-            Leave room for the floating match row when one is present. */}
-        {arrivalCue && !showRoomHint && visible.length > 0 && (
-          <div
-            className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center ${
-              matches.length > 0
-                ? "top-[calc(env(safe-area-inset-top)+9.5rem)]"
-                : "top-[calc(env(safe-area-inset-top)+6rem)]"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={jumpToNewestArrival}
-              className="night-pill pointer-events-auto rounded-full bg-velvet/70 px-3 py-1.5 backdrop-blur"
-            >
-              {s.newArrivalCue}
-            </button>
           </div>
         )}
 
