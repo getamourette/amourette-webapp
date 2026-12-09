@@ -17,6 +17,24 @@ async function largeText(page: Page) {
   });
 }
 
+// What a swipe does: scroll the nearest ancestor the user is allowed to scroll
+// (overflow auto or scroll) to its end. Mobile WebKit has no wheel in
+// Playwright, and a programmatic scroll on an overflow-hidden box would prove
+// nothing, so only a user-scrollable container counts.
+async function swipeToEnd(locator: import('@playwright/test').Locator) {
+  const scrolled = await locator.evaluate(el => {
+    for (let node = el.parentElement; node; node = node.parentElement) {
+      const { overflowY } = getComputedStyle(node);
+      if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+        node.scrollTop = node.scrollHeight;
+        return true;
+      }
+    }
+    return false;
+  });
+  expect(scrolled, 'a container the user can scroll').toBe(true);
+}
+
 const refreshRoom = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('amourette-photo-refresh')));
 
 test('with very large text, the match reveal scrolls to its exits', async ({ page }) => {
@@ -30,13 +48,9 @@ test('with very large text, the match reveal scrolls to its exits', async ({ pag
   expect(titleBox.x).toBeGreaterThanOrEqual(0);
   expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-  // A real swipe up over the reveal, then a tap where "Back to tonight" is drawn.
+  // Swipe to the end of the reveal, then tap where "Back to tonight" is drawn.
   const back = page.getByRole('button', { name: fr.room.matchDismiss, exact: true });
-  const viewport = page.viewportSize()!;
-  for (let i = 0; i < 4; i++) {
-    await page.mouse.move(viewport.width / 2, viewport.height * 0.7);
-    await page.mouse.wheel(0, 600);
-  }
+  await swipeToEnd(back);
   await expect(back).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('link', { name: fr.room.openChat, exact: true })).toBeInViewport({ ratio: 1 });
   const box = (await back.boundingBox())!;
@@ -57,8 +71,7 @@ test('with very large text, the room menu stays inside the screen and scrolls', 
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
   // Its last action is reachable by scrolling the menu itself.
   const last = menu.getByRole('button').last();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.wheel(0, 2000);
+  await swipeToEnd(last);
   await expect(last).toBeInViewport({ ratio: 1 });
 });
 
