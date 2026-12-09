@@ -1040,10 +1040,10 @@ Copy is approved in all three languages and implemented in the current #43 branc
 
 The visibility statement explicitly applies to Amourette, since participants may
 still encounter each other in the bar. Promise no notification rather than claiming
-the other person can never learn or infer that a block occurred. The existing native
-chat confirmation (`room.blockConfirm`) should use the approved title and explanation
-together. Preserve dynamic names, blocking behavior and existing confirmation steps;
-reason and note fields remain subject to review.
+the other person can never learn or infer that a block occurred. Since 2026-12-09 the
+chat shows the same title, explanation and optional reason as the room, and its form
+is the only confirmation: the native browser confirmation and `room.blockConfirm` are
+gone (`docs/decisions/2026-12-09-chat-block-single-confirmation.md`).
 
 ### Approved reporting copy (#43, 2026-09-11)
 
