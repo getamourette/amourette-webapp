@@ -156,5 +156,5 @@ test('optional bio labels localize; confirmation edits through the card and top 
   await expect(page.locator('input[type=file]')).toHaveCount(0);
   await expect(picker.locator('img')).toBeVisible();
   await picker.getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Your photo in the room', exact: true }).getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
+  await expect(page.getByRole('dialog', { name: 'Your photo for tonight', exact: true }).getByRole('button', { name: 'Next', exact: true })).toBeEnabled();
 });

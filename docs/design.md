@@ -1393,16 +1393,20 @@ remain. The confirmation screen is owned by #324 and is outside this change.
 | Empty frame | Ajouter une photo | Add a photo | Añadir una foto |
 | Filled frame | Modifier | Edit | Editar |
 | Stage 1 kicker | 1 sur 2 | 1 of 2 | 1 de 2 |
-| Stage 1 title | Ta photo dans la salle | Your photo in the room | Tu foto en la sala |
+| Stage 1 title | Ta photo pour ce soir | Your photo for tonight | Tu foto para esta noche |
 | Stage 1 help | Glisse pour placer ton visage · Pince pour zoomer | Drag to position your face · Pinch to zoom | Arrastra para colocar tu cara · Pellizca para ampliar |
 | Advance | Suivant | Next | Siguiente |
 | Replace source | Choisir une autre photo | Choose another photo | Elegir otra foto |
 | Stage 2 kicker | 2 sur 2 | 2 of 2 | 2 de 2 |
 | Stage 2 title | Ta photo ronde | Your round photo | Tu foto redonda |
 | Stage 2 help | On l’a centrée pour toi. Ajuste si besoin. | We’ve centred it for you. Adjust if needed. | La hemos centrado por ti. Ajusta si lo necesitas. |
-| Context | C’est ainsi qu’on te verra dans tes matchs et messages | This is how you’ll appear in matches and messages | Así te verán en tus matches y mensajes |
+| Context | C’est ainsi qu’on te verra dans tes conversations | This is how you’ll appear in your conversations | Así te verán en tus conversaciones |
 | Confirm | Valider | Confirm | Confirmar |
 | Back accessible name | Retour | Back | Atrás |
+
+The stage 1 title and the context line were reworded on 2026-12-09 to follow
+`docs/voice.md` (`docs/decisions/2026-12-09-french-punctuation-spacing-and-crop-labels.md`);
+the other rows are the approved mockup.
 
 Close retains the existing localized Cancel accessible name. The context name
 uses the existing first-name placeholder when empty; no example identity enters
