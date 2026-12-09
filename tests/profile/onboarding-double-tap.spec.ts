@@ -6,6 +6,8 @@ import { t } from '../../lib/strings';
 // #495 Z4-M10: at the door a guest taps fast. A double tap on Continue used to
 // land the second tap on the next step's button and skip the bio question.
 const s = t.en.profile;
+// The optional desktop project has no touch screen by default.
+test.use({ hasTouch: true });
 
 test('a double tap on Continue moves one step and never skips the bio', async ({ page }) => {
   await mockPhotoOnboarding(page.context());
