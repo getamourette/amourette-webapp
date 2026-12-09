@@ -832,8 +832,11 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           setStatus("notfound");
           return;
         }
-        // The scan is recorded while the night is read; check-in still waits
-        // for it below, so the night report keeps scan before arrival (#640).
+        // The scan is recorded while the night is read, one round trip
+        // instead of two. Both are awaited together below: as before, the scan
+        // is settled before this entry goes anywhere (onboarding, a closed
+        // night, check-in), so no scan is lost to a redirect and the night
+        // report keeps scan before arrival (#640).
         const scan = supabase.rpc("record_venue_scan", {
           p_venue_id: venueRow.id,
         }).abortSignal(signal).then(({ error: scanError }) => {
@@ -845,10 +848,10 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         // Resolve the participant lifecycle before asking anyone to create a
         // profile. A closed venue is a dead end; waiting/live are the only
         // states that should continue into onboarding and check-in.
-        const { data: nightRows, error: nightStateError } = await supabase.rpc(
-          "venue_night_state",
-          { p_venue_id: venueRow.id }
-        ).abortSignal(signal);
+        const [{ data: nightRows, error: nightStateError }] = await Promise.all([
+          supabase.rpc("venue_night_state", { p_venue_id: venueRow.id }).abortSignal(signal),
+          scan,
+        ]);
         if (nightStateError) throw nightStateError;
         if (signal.aborted) return;
         const openNight = nightRows?.find(
@@ -916,9 +919,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         }
 
         setMe(myProfile);
-
-        await scan;
-        if (signal.aborted) return;
 
         // Resolve this exact venue-night from durable presence history before
         // check-in. Returning to an old URL after leaving must stay checked out
