@@ -1,7 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { invalidatePhotos, PHOTO_RESET_EVENT, retryPhotosIfNeeded } from '@/lib/usePhotoState';
+import { confirmPhotoRevision, doubtPhotoRevision, invalidatePhotos, PHOTO_RESET_EVENT, retryPhotosIfNeeded } from '@/lib/usePhotoState';
 import {
   createParticipantRefresh, invalidateParticipant, isParticipantSignal, markParticipantStale, parseParticipantRevision,
   PARTICIPANT_POLL_MS, PARTICIPANT_SIGNAL, PARTICIPANT_TOPIC, setParticipantSyncAvailable,
@@ -29,6 +29,7 @@ export function PhotoSync() {
       setParticipantSyncAvailable(false);
       if (channel) void supabase.removeChannel(channel);
       channel = null;
+      doubtPhotoRevision();
       window.dispatchEvent(new Event(PHOTO_RESET_EVENT));
       markParticipantStale();
       invalidatePhotos();
@@ -58,11 +59,15 @@ export function PhotoSync() {
           invalidatePhotos(); invalidateParticipant();
         }
         known = revision;
+        confirmPhotoRevision();
         return true;
       }, undefined, revisionRetryDelay);
       const request = (forced: boolean, immediate = false) => {
         if (!active || owner !== id) return;
         force ||= forced;
+        // Something may have changed: photos kept in memory are checked again
+        // with the server until this read confirms the revision.
+        if (forced) doubtPhotoRevision();
         void refresh.request(immediate);
       };
       channel = supabase.channel(`${PARTICIPANT_TOPIC}${id}`, { config: { private: true } })
