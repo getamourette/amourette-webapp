@@ -640,7 +640,9 @@ Buttons, tags, the ♥, reveal CTAs = pill.
   selected state, with the filled red heart and accessible undo action recorded
   under approved live-room controls below. The approved equivalents are "Like"
   in English and "Me gusta" in Spanish, also unchanged in the selected state.
-  These labels are implemented in the current #43 branch.
+  These labels are implemented in the current #43 branch. Since 2026-12-09 the
+  French label is "Like", in both states and in the profile preview; see
+  `docs/decisions/2026-12-09-french-heart-button-says-like.md`.
 - **French mutual interest (#43, approved 2026-09-09):** retain "match" as the
   term for reciprocal interest and use "C'est réciproque." as the reveal title.
   A match names the mutual interest that unlocks a conversation. French supporting
@@ -855,9 +857,9 @@ action distinguish the selected state. Counts and participant names are dynamic.
 
 | Element | Approved French copy | Approved English copy | Approved Spanish copy |
 | --- | --- | --- | --- |
-| Heart, unselected | ♡ J’aime | ♡ Like | ♡ Me gusta |
-| Heart, selected | ♥ J’aime | ♥ Like | ♥ Me gusta |
-| Accessible undo | Retirer mon J’aime pour {name} | Unlike {name} | Quitar mi «Me gusta» del perfil de {name} |
+| Heart, unselected | ♡ Like | ♡ Like | ♡ Me gusta |
+| Heart, selected | ♥ Like | ♥ Like | ♥ Me gusta |
+| Accessible undo | Retirer mon like pour {name} | Unlike {name} | Quitar mi «Me gusta» del perfil de {name} |
 | Presence count | {count} sur place | {count} here now | {count} aquí ahora |
 | Match count | {count} match(s) | {count} match/matches | {count} match/matches |
 | Recent check-in badge | Vient d’arriver | Just arrived | Acaba de llegar |
