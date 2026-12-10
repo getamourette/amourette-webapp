@@ -53,6 +53,18 @@ for (const locale of ['fr', 'en'] as const) {
   });
 }
 
+// Decision of 2026-12-10: a night that ends at 00:00 venue time ends at "midnight".
+for (const locale of ['fr', 'en'] as const) {
+  test(`the ticket says midnight when the night ends at 00:00 venue time (${locale})`, async ({ context, page }) => {
+    await openLanding(context, page, { event: { ...event, ends_at: '2026-12-10T23:00:00Z' } }, '', locale);
+    await expect(page.getByRole('article')).toContainText(locale === 'fr' ? '20 h à minuit' : '8 pm–midnight');
+    // Any other end keeps its time.
+    await page.unrouteAll({ behavior: 'wait' });
+    await openLanding(context, page, { event }, '', locale);
+    await expect(page.getByRole('article')).toContainText(locale === 'fr' ? '20 h à 23 h' : '8 pm–11 pm');
+  });
+}
+
 test('an unknown, empty or repeated link channel is not relayed', async ({ context, page }) => {
   const s = landingStrings.fr;
   await openLanding(context, page, { event }, '?via=tiktok');

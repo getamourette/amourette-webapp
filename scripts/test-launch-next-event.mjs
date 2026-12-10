@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { PGlite } from '@electric-sql/pglite';
 import { installLaunchSchema, asRole, service, admin, stranger, fixture, attempt, create, pay } from './launch-test-database.mjs';
-import { landingAmount, landingBookingHref, landingDate, landingHref, landingPlace, landingTime } from '../lib/landing-night.ts';
+import { landingAmount, landingBookingHref, landingDate, landingEndTime, landingHref, landingPlace, landingTime } from '../lib/landing-night.ts';
+import { landingStrings } from '../lib/landing-strings.ts';
 
 const pg = new PGlite();
 const db = { query: (sql, args) => args ? pg.query(sql, args) : pg.exec(sql).then(r => r.at(-1)) };
@@ -123,6 +124,16 @@ try {
     assert.equal(landingTime(start, 'Europe/Paris', 'en'), '7:30\u00a0pm');
     assert.equal(landingTime(end, 'Europe/Paris', 'en'), '11\u00a0pm');
     assert.equal(landingTime(start, 'Europe/Paris', 'es'), '19:30');
+    // The end at 00:00 venue time is the word for midnight; anything else keeps its time.
+    const range = (locale, endsAt) => landingStrings[locale].hoursRange.replace('{start}', landingTime('2026-12-10T19:00:00Z', 'Europe/Paris', locale))
+      .replace('{end}', landingEndTime(endsAt, 'Europe/Paris', locale, landingStrings[locale].midnight));
+    assert.equal(range('fr', '2026-12-10T23:00:00Z'), '20\u00a0h à minuit');
+    assert.equal(range('en', '2026-12-10T23:00:00Z'), '8\u00a0pm–midnight');
+    assert.equal(range('es', '2026-12-10T23:00:00Z'), '20:00 a medianoche');
+    assert.equal(range('fr', '2026-12-10T22:00:00Z'), '20\u00a0h à 23\u00a0h');
+    assert.equal(range('fr', '2026-12-10T23:30:00Z'), '20\u00a0h à 0\u00a0h\u00a030');
+    assert.equal(range('en', '2026-12-10T23:30:00Z'), '8\u00a0pm–12:30\u00a0am');
+    assert.equal(landingEndTime('2026-12-10T23:00:00Z', 'America/New_York', 'fr', 'minuit'), '18\u00a0h', 'the venue zone decides');
     assert.equal(landingTime('2026-12-10T23:05:00Z', 'Europe/Paris', 'en'), '12:05\u00a0am');
     assert.equal(landingAmount(1000, 'eur', 'fr').replace(/\s/g, ' '), '10 €');
     assert.equal(landingAmount(1000, 'eur', 'en'), '€10');

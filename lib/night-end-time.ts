@@ -12,3 +12,11 @@ export function nightEndTime(closesAt: string | null | undefined, timeZone: stri
     return null;
   }
 }
+
+// True when that minute is exactly 00:00 on the venue's wall clock, whatever
+// zone the phone is in. Guests then read "midnight" instead of "00:00"
+// (docs/decisions/2026-12-10-midnight-is-written-in-words.md). Any other minute,
+// 00:30 included, keeps its digits.
+export function endsAtVenueMidnight(closesAt: string | null | undefined, timeZone: string | null | undefined): boolean {
+  return nightEndTime(closesAt, timeZone, "en-GB") === "00:00";
+}

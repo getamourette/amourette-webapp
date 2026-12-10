@@ -19,7 +19,7 @@ import { ensureAnonSession } from "@/lib/auth";
 import type { Database } from "@/lib/database.types";
 import { browserLocale, localeForCity, t } from "@/lib/strings";
 import { supabase } from "@/lib/supabase";
-import { nightEndTime } from "@/lib/night-end-time";
+import { endsAtVenueMidnight, nightEndTime } from "@/lib/night-end-time";
 import { rememberSeenTonight, reportOutcome } from "@/lib/report";
 import { preferredLocale, useBrowserLocale, usePreferredLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
@@ -1440,7 +1440,7 @@ function MatchChat({ matchId }: { matchId: string }) {
         <div className="animate-curtain mx-auto mb-2 max-w-[88%] text-center">
           <p className="wordmark text-[18px] text-cream">{s.openerTitle}</p>
           <p data-testid="chat-opener-note" className="mt-2 text-xs leading-relaxed text-taupe">
-            {endTime ? s.openerNoteUntil(endTime) : s.openerNote}
+            {!endTime ? s.openerNote : endsAtVenueMidnight(match?.expires_at, match?.venue.timezone) ? s.openerNoteMidnight : s.openerNoteUntil(endTime)}
           </p>
         </div>
 

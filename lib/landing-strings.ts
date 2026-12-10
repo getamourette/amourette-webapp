@@ -15,6 +15,7 @@ export type LandingStrings = {
   atVenue: string;
   hours: string;
   hoursRange: string; // "{start}", "{end}"
+  midnight: string; // the end, when the night ends at 00:00 venue time
   deposit: string;
   refunded: string;
   onArrival: string;
@@ -69,6 +70,7 @@ export const landingStrings: Record<Locale, LandingStrings> = {
     atVenue: "au bar",
     hours: "Horaires",
     hoursRange: "{start} à {end}",
+    midnight: "minuit",
     deposit: "Caution",
     refunded: "Remboursée",
     onArrival: "À l'arrivée",
@@ -122,6 +124,7 @@ export const landingStrings: Record<Locale, LandingStrings> = {
     atVenue: "at",
     hours: "Hours",
     hoursRange: "{start}–{end}",
+    midnight: "midnight",
     deposit: "Deposit",
     refunded: "Refunded",
     onArrival: "On arrival",
@@ -175,6 +178,7 @@ export const landingStrings: Record<Locale, LandingStrings> = {
     atVenue: "en el bar",
     hours: "Horario",
     hoursRange: "{start} a {end}",
+    midnight: "medianoche",
     deposit: "Depósito",
     refunded: "Reembolsado",
     onArrival: "Al llegar",

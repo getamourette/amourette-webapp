@@ -53,7 +53,7 @@ import {
   legacyChatReadMarkerKey,
 } from "@/lib/chat-read-state";
 import { orderMatchesByAttention } from "@/lib/match-order";
-import { nightEndTime } from "@/lib/night-end-time";
+import { endsAtVenueMidnight, nightEndTime } from "@/lib/night-end-time";
 import { backoffDelay } from "@/lib/retry-delay";
 import { readRevealedMatches, storeRevealedMatches } from "@/lib/revealed-matches";
 import { storageGet, storageKeys, storageRemove, storageSet } from "@/lib/safe-storage";
@@ -2631,7 +2631,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
                 style={{ textShadow: "0 1px 18px rgba(18,10,15,.95)" }}
               >
                 <span data-testid="room-venue-name" className="truncate">{venue.name}</span>
-                {nightEnd && <span data-testid="room-night-end" className="shrink-0 text-taupe">· {s.nightEnd(nightEnd)}</span>}
+                {nightEnd && <span data-testid="room-night-end" className="shrink-0 text-taupe">· {endsAtVenueMidnight(venueNight?.closes_at, venue?.timezone) ? s.nightEndMidnight : s.nightEnd(nightEnd)}</span>}
               </p>
             )}
             {roomCount !== null && roomCount > 0 && (
