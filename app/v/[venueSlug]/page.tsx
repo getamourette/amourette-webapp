@@ -779,18 +779,20 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   // reveal once the room is on screen, one at a time, including a match that
   // landed while the guest was on another page or the tab was reloaded.
   // It waits behind the first-entry primer, which explains the room first.
+  // A reveal counts as seen only when the guest leaves it by one of its two
+  // exits: a page reloaded while it is on screen shows it again on the next
+  // entry instead of losing it.
   const myId = me?.id;
   const primerOpen = showRoomHint && candidates.some(candidate => !matchedIds.has(candidate.id));
   useEffect(() => {
-    if (!myId || status !== "ready") return;
-    if (newMatch) {
-      revealedMatchIds.current.add(newMatch.id);
-      storeRevealedMatches(myId, revealedMatchIds.current);
-      return;
-    }
+    if (!myId || status !== "ready" || newMatch) return;
     const next = !primerOpen && matches.find(match => !revealedMatchIds.current.has(match.id));
     if (next) setNewMatch(next);
   }, [myId, status, newMatch, matches, primerOpen]);
+  const markRevealSeen = (match: ActiveMatch) => {
+    revealedMatchIds.current.add(match.id);
+    if (myId) storeRevealedMatches(myId, revealedMatchIds.current);
+  };
 
   useEffect(() => {
     if (!resources.social) return;
@@ -1649,10 +1651,10 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             createdAt: new Date().toISOString(),
             latestMessageAt: null,
           };
-          revealedMatchIds.current.add(match.id);
           setMatches((prev) => prev.some((item) => item.id === match.id) ? prev : [...prev, match]);
           setMatchedIds((prev) => new Set(prev).add(candidate.id));
-          setNewMatch(match);
+          // A reveal already on screen keeps its turn; the queue shows this one next.
+          setNewMatch((current) => current ?? match);
         }
       }
     } catch {
@@ -3126,12 +3128,13 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             <div className="grid w-full max-w-xs shrink-0 gap-3 self-center">
               <Link
                 href={`/chat/${newMatch.id}`}
+                onClick={() => markRevealSeen(newMatch)}
                 className="night-button w-full bg-cream px-5 py-4 text-center text-red-deep transition-transform active:scale-[0.97]"
               >
                 {s.openChat}
               </Link>
               <button
-                onClick={() => setNewMatch(null)}
+                onClick={() => { markRevealSeen(newMatch); setNewMatch(null); }}
                 className="night-button w-full border border-cream/40 px-5 py-4 text-cream transition-transform active:scale-[0.97]"
               >
                 {s.matchDismiss}

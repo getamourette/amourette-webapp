@@ -78,3 +78,61 @@ test('a match completed while the first liker was away is revealed when they ret
     await expect(alicePage.getByRole('heading', { name: MUTUAL, exact: true })).toHaveCount(0);
   });
 });
+
+// A page reloaded while the reveal is on screen (the browser restarting the
+// tab, a pull to refresh) must not swallow it: the guest never left it. Once
+// she leaves by either exit, it never comes back.
+test('a reveal reloaded before the guest left it comes back, and never after she left it', async ({ data, contextFor }) => {
+  test.setTimeout(150_000);
+  const venue = await data.venue();
+  const alice = await data.identity('Alice', 'woman');
+  const bob = await data.identity('Bob', 'man');
+  const carl = await data.identity('Carl', 'man');
+  await data.checkIn(venue, [alice, bob, carl]);
+  const client = (identity: TestIdentity) => createClient<Database>(data.env.url, data.env.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${identity.session.access_token}` } },
+  });
+  for (const liker of [bob, carl]) {
+    const receipt = await client(liker).rpc('write_like', await likeCommand(client(liker), venue.id, alice.id)).single();
+    expect(receipt.error).toBeNull();
+  }
+
+  const page = await (await contextFor(alice)).newPage();
+  await enterRoom(page, venue.slug);
+  const heading = page.getByRole('heading', { name: MUTUAL, exact: true });
+  const openChat = page.getByRole('link', { name: 'Write a message', exact: true });
+  const staysAway = async () => {
+    await expect(page.getByTestId('match-stack')).toBeVisible();
+    // Wait past the room's own first resync before asserting the absence.
+    await page.waitForTimeout(3_000);
+    await expect(heading).toHaveCount(0);
+  };
+
+  await test.step('reloaded while on screen, the reveal comes back; closed, it does not', async () => {
+    await cardOf(page, 'Bob').getByRole('button', { name: 'Like', exact: true }).click();
+    await expect(heading).toBeVisible();
+    const chat = await openChat.getAttribute('href');
+    await page.reload();
+    await expect(heading).toBeVisible({ timeout: 20_000 });
+    expect(await openChat.getAttribute('href')).toBe(chat);
+    await page.getByRole('button', { name: 'Back to tonight', exact: true }).click();
+    await expect(heading).toHaveCount(0);
+    await page.reload();
+    await staysAway();
+  });
+
+  await test.step('left for the chat, the reveal does not come back in the room', async () => {
+    await cardOf(page, 'Carl').getByRole('button', { name: 'Like', exact: true }).click();
+    await expect(heading).toBeVisible();
+    const chat = await openChat.getAttribute('href');
+    await page.reload();
+    await expect(heading).toBeVisible({ timeout: 20_000 });
+    await openChat.click();
+    await expect(page).toHaveURL(new RegExp(`${chat}$`));
+    await page.goto(`/v/${venue.slug}`);
+    await staysAway();
+    await page.reload();
+    await staysAway();
+  });
+});
