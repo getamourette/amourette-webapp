@@ -4,8 +4,12 @@ import { t } from "../../lib/strings";
 // #483 (Z6-I2): every match and message is deleted at the night's `closes_at`,
 // so the room header and the chat opener say when, in the venue's time zone.
 const parisClock = (at: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
-// A known close, on the minute, two hours from now.
-const inTwoHours = () => new Date(Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000);
+// A known close, on the minute, two hours from now; one minute later when that
+// minute is 00:00 in Paris, so this scenario never depends on when it runs.
+function inTwoHours() {
+  const at = new Date(Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000);
+  return parisClock(at) === "00:00" ? new Date(at.getTime() + 60_000) : at;
+}
 // The next 00:00 on the Paris wall clock that is at least ten minutes away.
 function nextParisMidnight() {
   for (let at = new Date(Math.ceil((Date.now() + 600_000) / 3_600_000) * 3_600_000); ; at = new Date(at.getTime() + 3_600_000)) {
