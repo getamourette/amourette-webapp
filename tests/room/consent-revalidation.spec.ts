@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockNameUi, nameIds, nameUiState } from '../helpers/name-ui-fixture';
+import { rememberFeedOrder } from '../helpers/feed-order';
 
 test('consent polls preserve the viewed card and close likes when verification fails', async ({ page, context }) => {
   await mockNameUi(context, nameUiState());
@@ -53,6 +54,8 @@ test('consent polls preserve the viewed card and close likes when verification f
     return route.fallback();
   });
   await page.clock.install();
+  // Written for the server order; feed-shuffle.spec.ts covers the guest's own order.
+  await rememberFeedOrder(context, cards.map(card => card.id));
   await page.goto('/v/test-bar');
   await expect.poll(() => reads).toBeGreaterThan(0);
   expect(arrivals).toBe(0);
@@ -196,6 +199,8 @@ test('likes are never dropped or delayed by a refresh, and a match is revealed f
     if (name === 'record_room_arrival') return route.fulfill({ json: null });
     return route.fallback();
   });
+  // Written for the server order; feed-shuffle.spec.ts covers the guest's own order.
+  await rememberFeedOrder(context, cards.map(card => card.id));
   await page.goto('/v/test-bar');
   const feed = page.getByTestId('profile-feed');
   const dana = feed.locator('section').nth(1);
@@ -293,6 +298,8 @@ for (const blockFails of [false, true]) {
       return route.fallback();
     });
     await page.clock.install();
+    // Written for the server order; feed-shuffle.spec.ts covers the guest's own order.
+    await rememberFeedOrder(context, cards.map(card => card.id));
     await page.goto('/v/test-bar');
     const feed = page.getByTestId('profile-feed');
     await expect(feed.getByRole('button', { name: 'Like', exact: true }).first()).toBeEnabled();

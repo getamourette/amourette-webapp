@@ -40,7 +40,7 @@ import { browserLocale, localeForCity, t, type Locale } from "@/lib/strings";
 import { preferredLocale, useBrowserLocale, usePreferredLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
 import { EmptyLiveRoom } from "./EmptyLiveRoom";
-import { emptyRoomVariant, feedTransition, firstArrival, keepFeedOrder } from "@/lib/empty-room";
+import { emptyRoomVariant, FEED_ORDER_KEY_PREFIX, FEED_ORDER_MAX_IDS, feedOrder, feedOrderKey, feedSeed, feedTransition, firstArrival, parseFeedOrder } from "@/lib/empty-room";
 import { PreLaunchWaitingRoom } from "./PreLaunchWaitingRoom";
 import { InstagramCard } from "./RoomCards";
 import { Modal } from "@/components/ui/modal";
@@ -56,7 +56,7 @@ import { orderMatchesByAttention } from "@/lib/match-order";
 import { nightEndTime } from "@/lib/night-end-time";
 import { backoffDelay } from "@/lib/retry-delay";
 import { readRevealedMatches, storeRevealedMatches } from "@/lib/revealed-matches";
-import { storageGet, storageRemove, storageSet } from "@/lib/safe-storage";
+import { storageGet, storageKeys, storageRemove, storageSet } from "@/lib/safe-storage";
 
 // Public-facing profile: only the columns other users are ever allowed to see.
 type PublicProfile = Pick<
@@ -67,10 +67,16 @@ const PUBLIC_COLUMNS = "id, first_name, photo_url, bio";
 
 // A room candidate is a public profile plus its check-in time. "Just arrived"
 // is computed at fetch time (render must stay pure) and re-derived on a slow
-// interval so the tag expires even in a quiet room. The first read is ordered
-// by arrival (oldest first); later reads keep the profiles already shown in
-// place and append anyone new, including a guest who comes back visible with an
-// early check-in (keepFeedOrder), so the list never reshuffles under the thumb.
+// interval so the tag expires even in a quiet room. The first read is in this
+// guest's own order for the night (feedOrder: a hash of ids only, remembered
+// across reloads); later reads keep the profiles already shown in place and
+// append anyone new, including a guest who comes back visible with an early
+// check-in, so the list never reshuffles under the thumb.
+// The order this guest's feed showed last for this night, or none.
+function rememberedFeed(viewerId: string, nightId: string): string[] {
+  return nightId ? parseFeedOrder(storageGet("localStorage", feedOrderKey(viewerId, nightId))) : [];
+}
+
 type Candidate = PublicProfile & { checkedInAt: string; justArrived: boolean; venueNightId: string; likeToken: string };
 
 type GestureHeart = {
@@ -241,6 +247,20 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   const [venueNight, setVenueNight] = useState<VenueNightState | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [feedValidation, setFeedValidation] = useState<'verified' | 'loading' | 'error'>('verified');
+  // Remember this guest's feed order for the night, so the next page finds
+  // the same cards in the same places. An empty feed (hidden, left) is not
+  // written: it would erase the order the guest comes back to. Older nights'
+  // and other accounts' orders are dropped.
+  const viewerId = me?.id ?? null;
+  useEffect(() => {
+    const nightId = candidates[0]?.venueNightId;
+    if (!viewerId || !nightId) return;
+    const key = feedOrderKey(viewerId, nightId);
+    for (const stored of storageKeys("localStorage")) {
+      if (stored.startsWith(FEED_ORDER_KEY_PREFIX) && stored !== key) storageRemove("localStorage", stored);
+    }
+    storageSet("localStorage", key, JSON.stringify(candidates.slice(0, FEED_ORDER_MAX_IDS).map(candidate => candidate.id)));
+  }, [candidates, viewerId]);
   const [feedLoadedNightId, setFeedLoadedNightId] = useState<string | null>(null);
   const arrivalRecorded = useRef(new Set<string>());
   const arrivalPending = useRef(new Set<string>());
@@ -693,7 +713,9 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
       if (ownerState) setMe(previous => previous && previous.first_name === ownerState.first_name && previous.bio === ownerState.bio && previous.photo_url === ownerState.photo_url ? previous : ownerState);
       setStatus(presenceState.data.is_visible ? 'ready' : 'invisible');
       const visibleNow = presenceState.data.is_visible;
-      setCandidates(previous => visibleNow ? keepFeedOrder(previous, nextCandidates) : []);
+      const nightId = venueNightRef.current?.venue_night_id ?? nextCandidates[0]?.venueNightId ?? "";
+      const remembered = rememberedFeed(myProfile.id, nightId);
+      setCandidates(previous => visibleNow ? feedOrder(previous, nextCandidates, feedSeed(myProfile.id, nightId), remembered) : []);
       if (presenceState.data.is_visible) {
         setFeedLoadedNightId(venueNightRef.current?.venue_night_id ?? null);
       }
@@ -1065,7 +1087,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         }
         const feedSettled = feedGeneration === participantGeneration();
 
-        setCandidates(previous => feedSettled ? keepFeedOrder(previous, candidatesData) : []);
+        const remembered = rememberedFeed(user.id, venueNightId);
+        setCandidates(previous => feedSettled ? feedOrder(previous, candidatesData, feedSeed(user.id, venueNightId), remembered) : []);
         if (isVisible && feedSettled) setFeedLoadedNightId(venueNightId);
         setRoomCount(roomCountData);
         setLikedIds(new Set((myLikes ?? []).map((l) => l.liked_id)));
