@@ -78,9 +78,9 @@ test("venue lifecycle, room bios and chat profile previews support first contact
     );
     expect(boxes.every((box) => box.width < suggestionAreaWidth)).toBe(true);
     await expect(suggestions.getByRole("button", { name: /Fermer|Dismiss|Cerrar/ })).toHaveCount(0);
-    await expect(suggestions.getByRole("button", { name: "Tu es vers où dans le bar ?" })).toBeVisible();
-    await suggestions.getByRole("button", { name: "Tu es vers où dans le bar ?" }).click();
-    await expect(input).toHaveValue("Tu es vers où dans le bar ?");
+    await expect(suggestions.getByRole("button", { name: "La soirée te plaît jusqu’ici ?" })).toBeVisible();
+    await suggestions.getByRole("button", { name: "La soirée te plaît jusqu’ici ?" }).click();
+    await expect(input).toHaveValue("La soirée te plaît jusqu’ici ?");
     await expect(input).toBeFocused();
     await expect(page.getByTestId("chat-message")).toHaveCount(0);
     await expect(suggestions).toBeHidden();
@@ -95,9 +95,9 @@ test("venue lifecycle, room bios and chat profile previews support first contact
     await expect(suggestions).toBeVisible();
 
     for (const [locale, starter] of [
-      ["en", "Where are you in the bar?"],
-      ["es", "¿Dónde estás en el bar?"],
-      ["fr", "Tu es vers où dans le bar ?"],
+      ["en", "Enjoying the night so far?"],
+      ["es", "¿Te está gustando la noche?"],
+      ["fr", "La soirée te plaît jusqu’ici ?"],
     ] as const) {
       await page.evaluate((value) => {
         localStorage.setItem("amourette-locale", value);
@@ -157,9 +157,9 @@ test("venue lifecycle, room bios and chat profile previews support first contact
   });
 
   await test.step("starters stay gone after the first message", async () => {
-    await input.fill("Je passe te dire bonsoir ?");
+    await input.fill("On tente le bonjour en vrai ?");
     await page.getByTestId("chat-send").click();
-    await expect(page.getByTestId("chat-message").filter({ hasText: "Je passe te dire bonsoir ?" })).toHaveCount(1);
+    await expect(page.getByTestId("chat-message").filter({ hasText: "On tente le bonjour en vrai ?" })).toHaveCount(1);
     await expect(suggestions).toBeHidden();
     await page.reload();
     await expect(input).toBeVisible();
