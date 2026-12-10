@@ -15,7 +15,7 @@ import { ensureAnonSession } from "@/lib/auth";
 import { isGender, isInterestedIn, type Gender } from "@/lib/profile";
 import { matchingConsentStrings } from "@/lib/matching-consent-strings";
 import { browserLocale, INSTAGRAM_URL, t } from "@/lib/strings";
-import { preferredLocale, useBrowserLocale } from "@/lib/useLocale";
+import { preferredLocale, useBrowserLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
 import { LandingPage } from "./LandingPage";
 import { emailPreferenceStrings } from "@/lib/email-preference-strings";
@@ -40,6 +40,7 @@ export default function Home() {
   // paints French, the launch audience's language (#603).
   const locale = useBrowserLocale("fr");
   const s = t[locale].landing;
+  useDocumentLanguage(locale);
   const p = t[locale].profile;
   const genderLabels = t[locale].genders;
 

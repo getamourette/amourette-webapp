@@ -36,11 +36,7 @@ import { createVenueSession, createVenueIdentityGuard, venueEffect, venueResourc
 import { releaseVenueChannel } from "@/lib/venue-channel";
 import { resolveEntryCycle } from "@/lib/entry-cycle";
 import { browserLocale, localeForCity, t, type Locale } from "@/lib/strings";
-import {
-  preferredLocale,
-  useBrowserLocale,
-  usePreferredLocale,
-} from "@/lib/useLocale";
+import { preferredLocale, useBrowserLocale, usePreferredLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
 import { EmptyLiveRoom } from "./EmptyLiveRoom";
 import { emptyRoomVariant, feedTransition, firstArrival, keepFeedOrder } from "@/lib/empty-room";
@@ -59,6 +55,7 @@ import { orderMatchesByAttention } from "@/lib/match-order";
 import { nightEndTime } from "@/lib/night-end-time";
 import { backoffDelay } from "@/lib/retry-delay";
 import { readRevealedMatches, storeRevealedMatches } from "@/lib/revealed-matches";
+import { storageGet, storageRemove, storageSet } from "@/lib/safe-storage";
 
 // Public-facing profile: only the columns other users are ever allowed to see.
 type PublicProfile = Pick<
@@ -194,14 +191,14 @@ function venueNightSessionKey(slug: string) {
 
 function hasEnteredThisSession(slug: string) {
   if (typeof window === "undefined") return false;
-  return window.sessionStorage.getItem(enteredSessionKey(slug)) === "1";
+  return storageGet("sessionStorage", enteredSessionKey(slug)) === "1";
 }
 
 function getReadMarker(matchId: string) {
   if (typeof window === "undefined") return "1970-01-01T00:00:00.000Z";
   return (
-    window.localStorage.getItem(chatReadMarkerKey(matchId)) ??
-    window.localStorage.getItem(legacyChatReadMarkerKey(matchId)) ??
+    storageGet("localStorage", chatReadMarkerKey(matchId)) ??
+    storageGet("localStorage", legacyChatReadMarkerKey(matchId)) ??
     "1970-01-01T00:00:00.000Z"
   );
 }
@@ -340,8 +337,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   const [showRoomHint, setShowRoomHint] = useState(
     () =>
       typeof window !== "undefined" &&
-      window.localStorage.getItem(ROOM_HINT_DISMISS_KEY) !== "1" &&
-      window.localStorage.getItem(LEGACY_ROOM_HINT_DISMISS_KEY) !== "1"
+      storageGet("localStorage", ROOM_HINT_DISMISS_KEY) !== "1" &&
+      storageGet("localStorage", LEGACY_ROOM_HINT_DISMISS_KEY) !== "1"
   );
   // Empty-room framing. Once the room has held more than just us tonight,
   // "it's filling up" is no longer the honest line to show when it drains back
@@ -363,6 +360,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     venue ? localeForCity(venue.city) : browserLoc
   );
   const s = t[locale].room;
+  useDocumentLanguage(locale);
 
   // Keep the latest "me"/status available to realtime callbacks without
   // resubscribing.
@@ -514,8 +512,8 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   }, [status, restartEntry]);
 
   function dismissRoomHint() {
-    window.localStorage.setItem(ROOM_HINT_DISMISS_KEY, "1");
-    window.localStorage.removeItem(LEGACY_ROOM_HINT_DISMISS_KEY);
+    storageSet("localStorage", ROOM_HINT_DISMISS_KEY, "1");
+    storageRemove("localStorage", LEGACY_ROOM_HINT_DISMISS_KEY);
     setShowRoomHint(false);
   }
 
@@ -870,7 +868,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         // or scheduled end after presence has been closed and the entry RPC no
         // longer returns a terminal night. Ordinary entry prefers a newly open
         // night; a correction return stays bound to its original attendance.
-        const rememberedNightId = returnNight ?? window.sessionStorage.getItem(
+        const rememberedNightId = returnNight ?? storageGet("sessionStorage",
           venueNightSessionKey(venueSlug)
         );
         let rememberedNight: VenueNightState | null = null;
@@ -984,7 +982,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         setActivePresenceId(presenceRow.id);
         const isVisible = presenceRow.is_visible;
         const venueNightId = presenceRow.venue_night_id;
-        window.sessionStorage.setItem(
+        storageSet("sessionStorage",
           venueNightSessionKey(venueSlug),
           venueNightId
         );
@@ -1022,7 +1020,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           return;
         }
         if (currentNight.status === "waiting") {
-          window.sessionStorage.setItem(enteredSessionKey(venueSlug), "1");
+          storageSet("sessionStorage", enteredSessionKey(venueSlug), "1");
           setStatus("waiting");
           return;
         }
@@ -1095,7 +1093,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           if (signal.aborted) return;
         }
         if (typeof window !== "undefined") {
-          window.sessionStorage.setItem(enteredSessionKey(venueSlug), "1");
+          storageSet("sessionStorage", enteredSessionKey(venueSlug), "1");
         }
         setShowDoorway(false);
         setStatus(isVisible ? "ready" : "invisible");

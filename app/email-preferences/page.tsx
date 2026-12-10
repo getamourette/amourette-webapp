@@ -8,13 +8,14 @@ import { LanguageSelector } from "@/app/LanguageSelector";
 import { ensureAnonSession } from "@/lib/auth";
 import { emailPreferenceStrings } from "@/lib/email-preference-strings";
 import { getEmailSubscription, InvalidEmailError, subscribeEmail, unsubscribeMyEmail } from "@/lib/email-subscriptions";
-import { useBrowserLocale } from "@/lib/useLocale";
+import { useBrowserLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { PrivacyLinks } from "@/components/PrivacyLinks";
 
 type Subscription = Awaited<ReturnType<typeof getEmailSubscription>>;
 
 export default function EmailPreferencesPage() {
   const locale = useBrowserLocale();
+  useDocumentLanguage(locale);
   const s = emailPreferenceStrings[locale];
   const [subscription, setSubscription] = useState<Subscription>(null);
   const [email, setEmail] = useState("");

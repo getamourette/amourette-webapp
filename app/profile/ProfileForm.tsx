@@ -34,7 +34,7 @@ import {
   type Gender,
 } from "@/lib/profile";
 import { browserLocale, t } from "@/lib/strings";
-import { preferredLocale, useBrowserLocale } from "@/lib/useLocale";
+import { preferredLocale, useBrowserLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
 import { AgeGate, type ProfileFormHandlers, type ProfileFormState } from "./fields";
 import { OnboardingWizard } from "./OnboardingWizard";
@@ -82,6 +82,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
   // (resolved after mount to avoid an SSR hydration mismatch).
   const locale = useBrowserLocale();
   const s = t[locale].profile;
+  useDocumentLanguage(locale);
   const genderLabels = t[locale].genders;
 
   const [userId, setUserId] = useState<string | null>(null);

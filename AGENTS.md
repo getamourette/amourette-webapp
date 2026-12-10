@@ -265,7 +265,9 @@ security or one of these rules. Formatting, lint and types are CI's job.
 - Flag a behavior change without the proof "Proof by change type" requires for
   it, a test weakened to pass, and a description that claims a verification the
   diff or the CI run does not show.
-- Flag French text or an `any` added to the repository.
+- Flag French text or an `any` added to the repository. Participant-facing
+  translations are not French text in this sense: the `fr` entries of `lib/strings.ts`
+  and of the other per-locale copy tables are the product in French.
 
 ## Getting started
 
