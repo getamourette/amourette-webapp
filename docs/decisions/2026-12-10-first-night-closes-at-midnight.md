@@ -45,6 +45,10 @@ night that has not opened; applied later, it does nothing.
   database built from every migration, against a test night in the same state:
   the change, each no-op case, two refusals provoked for real, and a whole night
   lived on the real clock next to an untouched night that ends at the previous time.
+- `scripts/test-first-night-end-concurrency.mjs` runs it on a PostgreSQL 17 server
+  against a second session, as the minute job is in production: a write or a night
+  transition in flight, a lock not granted in time, and a real deadlock. It waits
+  and applies, or gives up and leaves the night as it was; it never raises.
 
 **What guests see.** No mail carries the end of the night, so none is sent or
 corrected. The booking page, the landing and the room read the end on every load
