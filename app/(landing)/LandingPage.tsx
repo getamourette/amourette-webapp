@@ -10,7 +10,7 @@ import { emailPreferenceStrings } from "@/lib/email-preference-strings";
 import { legalHref, legalLabels } from "@/lib/legal";
 import { privacyHref, privacyLabels } from "@/lib/privacy";
 import { landingStrings, type Marked } from "@/lib/landing-strings";
-import { landingAmount, landingBookingHref, landingDate, landingPlace, landingTime, type LandingNight } from "@/lib/landing-night";
+import { landingAmount, landingBookingHref, landingDate, landingEndTime, landingPlace, landingTime, type LandingNight } from "@/lib/landing-night";
 import { INSTAGRAM_URL, type Locale } from "@/lib/strings";
 import { setPreferredLocale } from "@/lib/useLocale";
 import { InvalidEmailError, isValidEmail, subscribeEmail } from "@/lib/waitlist";
@@ -140,7 +140,7 @@ function Ticket({ locale, night, href, amount }: { locale: Locale; night: Landin
         </p>}
       </div>
       <dl ref={fields} className={styles.tFields}>
-        <div><dt>{s.hours}</dt><dd>{fill(s.hoursRange, { start: landingTime(night.starts_at, night.timezone, locale), end: landingTime(night.ends_at, night.timezone, locale) })}</dd></div>
+        <div><dt>{s.hours}</dt><dd>{fill(s.hoursRange, { start: landingTime(night.starts_at, night.timezone, locale), end: landingEndTime(night.ends_at, night.timezone, locale, s.midnight) })}</dd></div>
         <div><dt>{s.deposit}</dt><dd>{amount}</dd></div>
         <div ref={refund}><dt>{s.refunded}</dt><dd>{s.onArrival}</dd></div>
       </dl>

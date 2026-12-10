@@ -223,6 +223,8 @@ type Dict = {
     // "23 here now" — shorter than roomCount's sentence.
     liveStatus: (count: number) => string;
     nightEnd: (time: string) => string;
+    // Said instead of nightEnd when the night ends at 00:00 venue time.
+    nightEndMidnight: string;
     // Collapsed matches pill label, e.g. "2 matches".
     matchesCount: (count: number) => string;
     // Empty live-room state (#118), separate from the pre-launch waiting room.
@@ -371,6 +373,8 @@ type Dict = {
     openerTitle: string;
     openerNote: string;
     openerNoteUntil: (time: string) => string;
+    // Said instead of openerNoteUntil when the night ends at 00:00 venue time.
+    openerNoteMidnight: string;
     loadFailed: string;
     retry: string;
     suggestions: readonly string[];
@@ -562,6 +566,7 @@ export const t: Record<Locale, Dict> = {
           : "people in the bar right now, counting you",
       liveStatus: (count) => `${count} here now`,
       nightEnd: (time) => `until ${time}`,
+      nightEndMidnight: "until midnight",
       matchesCount: (count) => `${count} ${count === 1 ? "match" : "matches"}`,
       empty: {
         aloneTitle: "It’s quiet for now.",
@@ -705,6 +710,7 @@ export const t: Record<Locale, Dict> = {
       openerTitle: "The feeling’s mutual.",
       openerNote: "This conversation stays open until the night ends.",
       openerNoteUntil: (time) => `This conversation stays open until ${time}.`,
+      openerNoteMidnight: "This conversation stays open until midnight.",
       suggestions: ["Enjoying the night so far?","Let me know when you feel like it?","Shall we try saying hi in person?"],
       viewProfile: (name) => `View ${name}'s profile`,
       closeProfile: "Close profile",
@@ -890,6 +896,7 @@ export const t: Record<Locale, Dict> = {
           : "personne dans le bar en ce moment (c’est toi)",
       liveStatus: (count) => `${count} sur place`,
       nightEnd: (time) => `jusqu’à ${time}`,
+      nightEndMidnight: "jusqu’à minuit",
       matchesCount: (count) => `${count} match${count === 1 ? "" : "s"}`,
       empty: {
         aloneTitle: "C’est calme pour l’instant.",
@@ -1034,6 +1041,7 @@ export const t: Record<Locale, Dict> = {
       openerTitle: "C’est réciproque.",
       openerNote: "Cette conversation reste ouverte jusqu’à la fin de la soirée.",
       openerNoteUntil: (time) => `Cette conversation reste ouverte jusqu’à ${time}.`,
+      openerNoteMidnight: "Cette conversation reste ouverte jusqu’à minuit.",
       suggestions: ["La soirée te plaît jusqu’ici ?", "Tu me fais signe quand ça te dit ?", "On tente le bonjour en vrai ?"],
       viewProfile: (name) => `Voir le profil de ${name}`,
       closeProfile: "Fermer le profil",
@@ -1215,6 +1223,7 @@ export const t: Record<Locale, Dict> = {
           : "personas en el bar ahora mismo, contándote a ti",
       liveStatus: (count) => `${count} aquí ahora`,
       nightEnd: (time) => `hasta las ${time}`,
+      nightEndMidnight: "hasta medianoche",
       matchesCount: (count) => `${count} match${count === 1 ? "" : "es"}`,
       empty: {
         aloneTitle: "Todo está tranquilo por ahora.",
@@ -1359,6 +1368,7 @@ export const t: Record<Locale, Dict> = {
       openerTitle: "Es mutuo.",
       openerNote: "Esta conversación sigue abierta hasta el final de la noche.",
       openerNoteUntil: (time) => `Esta conversación sigue abierta hasta las ${time}.`,
+      openerNoteMidnight: "Esta conversación sigue abierta hasta medianoche.",
       suggestions: ["¿Te está gustando la noche?","¿Me avisas cuando te apetezca?","¿Probamos a saludarnos en persona?"],
       viewProfile: (name) => `Ver el perfil de ${name}`,
       closeProfile: "Cerrar el perfil",

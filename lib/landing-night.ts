@@ -1,5 +1,7 @@
 // @ts-expect-error -- Node type-stripping tests resolve explicit extensions.
 import { bookingChannel } from "./launch-contract.ts";
+// @ts-expect-error -- Node type-stripping tests resolve explicit extensions.
+import { endsAtVenueMidnight } from "./night-end-time.ts";
 import type { BookingEvent } from "./booking";
 import type { Locale } from "./strings";
 
@@ -48,6 +50,12 @@ export function landingTime(at: string, timezone: string, locale: Locale): strin
   if (locale === "fr") return minute === "00" ? `${hour}\u00a0h` : `${hour}\u00a0h\u00a0${minute}`;
   if (locale === "en") return `${hour % 12 || 12}${minute === "00" ? "" : `:${minute}`}\u00a0${hour < 12 ? "am" : "pm"}`;
   return `${hour}:${minute}`;
+}
+
+// The end of the night on the ticket: the word for midnight when it ends at
+// 00:00 on the venue's wall clock ("20 h à minuit"), its time otherwise.
+export function landingEndTime(at: string, timezone: string, locale: Locale, midnight: string): string {
+  return endsAtVenueMidnight(at, timezone) ? midnight : landingTime(at, timezone, locale);
 }
 
 export type LandingNight = Pick<BookingEvent, "night_id" | "venue_name" | "city" | "address" | "timezone" | "starts_at" | "ends_at" | "amount_minor" | "currency">;
