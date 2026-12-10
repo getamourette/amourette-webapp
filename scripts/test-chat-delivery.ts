@@ -43,6 +43,21 @@ assert.equal(
   "a stale timeout cannot downgrade a confirmed message"
 );
 
+// The timed reread merges the whole server list again and again: it must be a
+// no-op for rows already shown and never touch unsent (pending/failed) bubbles.
+const serverRows = [{ ...row("x", "2026-08-02T10:00:05.000Z"), sender_id: "other" }, row("y", "2026-08-02T10:00:06.000Z")];
+const local = [
+  ...mergeMessages([], serverRows),
+  setDeliveryState([optimisticMessage("f", "match", "me", "failed", "2026-08-02T10:00:07.000Z")], "f", "failed")[0],
+  optimisticMessage("p", "match", "me", "pending", "2026-08-02T10:00:08.000Z"),
+];
+const reread = mergeMessages(mergeMessages(local, serverRows), serverRows);
+assert.deepEqual(
+  reread.map(({ id, deliveryState }) => [id, deliveryState]),
+  [["x", "confirmed"], ["y", "confirmed"], ["f", "failed"], ["p", "pending"]],
+  "repeated rereads keep order, count and unsent states"
+);
+
 const stored = unconfirmedMessages([pending, mergeMessages([], [row("done")])[0]]);
 assert.deepEqual(stored.map((message) => message.id), ["pending"], "only unresolved messages persist");
 assert.equal(restoreStoredMessages(stored, [row("pending")])[0].deliveryState, "confirmed");
