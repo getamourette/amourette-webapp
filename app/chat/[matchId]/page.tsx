@@ -22,6 +22,7 @@ import { nightEndTime } from "@/lib/night-end-time";
 import { rememberSeenTonight, reportOutcome } from "@/lib/report";
 import { preferredLocale, useBrowserLocale, usePreferredLocale, useDocumentLanguage } from "@/lib/useLocale";
 import { LanguageSelector } from "@/app/LanguageSelector";
+import { InstagramCard } from "@/app/v/[venueSlug]/RoomCards";
 import { storageGet, storageKeys, storageRemove, storageSet } from "@/lib/safe-storage";
 import {
   MAX_STORED_MESSAGES,
@@ -70,6 +71,22 @@ type ReportReason = (typeof REPORT_REASONS)[number];
 
 // "retry": a read failed, so nothing is known yet; never shown as "no partner" (#486).
 type Status = "loading" | "ready" | "closed" | "error" | "retry";
+const NIGHT_END_CLOCK_SLACK_MS = 120_000;
+// The night's end time of a conversation this tab has opened. After the end the
+// access rules no longer return the match, so a reload has nothing else to tell
+// "the night is over" from "this conversation is unavailable". The ":v1" suffix
+// keeps it out of the purge of per-match drafts, whose keys end with the match id.
+const NIGHT_END_KEY_PREFIX = "amourette-chat-night-end";
+const nightEndKey = (matchId: string) => `${NIGHT_END_KEY_PREFIX}:${matchId}:v1`;
+function rememberNightEnd(matchId: string, expiresAt: string) {
+  storageSet("sessionStorage", nightEndKey(matchId), expiresAt);
+}
+function rememberedNightIsOver(matchId: string) {
+  const raw = storageGet("sessionStorage", nightEndKey(matchId));
+  if (!raw || raw.length > 40) return false;
+  const end = Date.parse(raw);
+  return Number.isFinite(end) && end - NIGHT_END_CLOCK_SLACK_MS <= Date.now();
+}
 type MatchPresenceState = {
   me_is_present: boolean;
   other_is_present: boolean;
@@ -176,6 +193,8 @@ function MatchChat({ matchId }: { matchId: string }) {
   const [draft, setDraft] = useState("");
   const [composerFocused, setComposerFocused] = useState(false);
   const [status, setStatus] = useState<Status>("loading");
+  // Why the conversation closed: the night reached its end, or anything else.
+  const [nightOver, setNightOver] = useState(false);
   const showNameNotice = useChatNameNotice(matchId, me?.id, partnerState, status === "ready");
   const [errorMsg, setErrorMsg] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -328,6 +347,11 @@ function MatchChat({ matchId }: { matchId: string }) {
         if (matchError) throw matchError;
         if (!active) return;
         if (!matchRow) {
+          if (rememberedNightIsOver(matchId)) {
+            setNightOver(true);
+            setStatus("closed");
+            return;
+          }
           setStatus("error");
           setErrorMsg(t[preferredLocale(browserLocale())].chat.unavailable);
           return;
@@ -346,8 +370,10 @@ function MatchChat({ matchId }: { matchId: string }) {
         } as MatchDetails;
 
         setKnownVenueSlug(normalizedMatch.venue?.slug ?? null);
+        rememberNightEnd(matchId, normalizedMatch.expires_at);
         if (Date.parse(normalizedMatch.expires_at) <= Date.now()) {
           setMatch(normalizedMatch);
+          setNightOver(true);
           setStatus("closed");
           return;
         }
@@ -476,7 +502,12 @@ function MatchChat({ matchId }: { matchId: string }) {
       if (error) return false;
       // A block deletes the match. Close on the authorized partner result before
       // checking presence, whose RPC rejects an unavailable match.
-      if (!data) { setOther(null); setPartnerState(null); setMessages([]); setStatus("closed"); return true; }
+      if (!data) {
+        // The server stops answering at the night's end. Two minutes of slack
+        // cover a phone clock that runs behind.
+        setNightOver(Date.parse(match.expires_at) - NIGHT_END_CLOCK_SLACK_MS <= Date.now());
+        setOther(null); setPartnerState(null); setMessages([]); setStatus("closed"); return true;
+      }
       const presence = await loadMatchPresence(match.id, signal);
       if (!current() || generation !== participantGeneration()) return false;
       setMePresent(presence.me_is_present); setOtherPresent(presence.other_is_present);
@@ -1160,6 +1191,20 @@ function MatchChat({ matchId }: { matchId: string }) {
         {knownVenueSlug && <Link href={`/v/${knownVenueSlug}`} className="mt-4 block text-sm underline">
           {s.backToRoom}
         </Link>}
+      </Shell>
+    );
+  }
+
+  if (status === "closed" && nightOver) {
+    // Not an error: the night ended, as the room says it.
+    return (
+      <Shell>
+        <h1 className="font-display text-2xl font-medium text-cream">{roomS.endedTitle}</h1>
+        <p className="mt-3 leading-relaxed">{roomS.endedBody}</p>
+        <Link href="/" className="night-button night-button-secondary mt-6 inline-flex px-5 py-3">
+          {roomS.backHome}
+        </Link>
+        <div className="mt-6"><InstagramCard s={roomS} /></div>
       </Shell>
     );
   }
