@@ -18,6 +18,7 @@ import { invalidatePhotos, usePhotoState } from "@/lib/usePhotoState";
 import { MAX_PHOTO_SOURCE_BYTES, type PhotoCrop } from "@/lib/photo-upload";
 import { submitPhoto, recropPhoto, loadPhotoSource, preparePhotoPreview } from "@/lib/photo-client";
 import { isHeicType, normalizePhotoFileType } from '@/lib/heic';
+import { MAX_PHOTO_PIXELS, photoPixelCount } from '@/lib/photo-dimensions';
 import { photoMeasure } from '@/lib/photo-performance';
 import { isGender, isInterestedIn } from "@/lib/profile";
 import { bioValidation, isBioLengthError, isVenueSlug, isValidText, isUuid } from "@/lib/input-validation";
@@ -583,6 +584,13 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
         if (editMode) setPhotoError(error); else setMessage(error);
         return error;
       }
+      // The server refuses these sources: say so now, not after the crop (#495).
+      if (!isHeicType(file.type) && (await photoPixelCount(file) ?? 0) > MAX_PHOTO_PIXELS) {
+        if (request.signal.aborted) return;
+        if (editMode) setPhotoError(s.photoTooManyPixels); else setMessage(s.photoTooManyPixels);
+        return s.photoTooManyPixels;
+      }
+      if (request.signal.aborted) return;
       if (isHeicType(file.type)) setOpeningCrop(true);
       if (isHeicType(file.type)) native = await nativePhotoPreview(file, request.signal);
       if (native) {
