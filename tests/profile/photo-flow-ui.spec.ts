@@ -25,7 +25,7 @@ test('one photo target guides both crops, back preserves framing and Edit restor
   await chooser.setFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: await sharp('public/test-profiles/portrait-1.svg').png().toBuffer() });
   const dialog = page.getByRole('dialog');
   const next = dialog.getByRole('button', { name: 'Next', exact: true });
-  await expect(dialog).toHaveAccessibleName('Your photo in the room');
+  await expect(dialog).toHaveAccessibleName('Your photo for tonight');
   await expect(next).toBeEnabled();
   await expect(dialog.getByRole('slider')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: /Reset|Preview|Confirm/ })).toHaveCount(0);
@@ -45,7 +45,7 @@ test('one photo target guides both crops, back preserves framing and Edit restor
   await expect(dialog).toHaveAccessibleName('Your round photo');
   await expect(dialog.getByText('2 of 2', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Alice', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('This is how you’ll appear in matches and messages')).toBeVisible();
+  await expect(dialog.getByText('This is how you’ll appear in your conversations')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
   await expect(dialog.locator('input[type=file]')).toHaveCount(0);
   await setCropZoom(dialog, 2.1);
@@ -68,7 +68,7 @@ test('one photo target guides both crops, back preserves framing and Edit restor
   await page.screenshot({ scale: 'css', path: info.outputPath('filled-390.png') });
   await edit.click();
   await expect(next).toBeEnabled();
-  await expect(dialog).toHaveAccessibleName('Your photo in the room');
+  await expect(dialog).toHaveAccessibleName('Your photo for tonight');
   // Percentage restoration can introduce subpixel floating point noise (1e-13 px).
   await expect.poll(transform).toEqual(portraitTransform.map(value => expect.closeTo(value, 6)));
   await next.click();
