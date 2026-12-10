@@ -314,7 +314,6 @@ type Dict = {
     blockSubmit: string;
     // Native confirm still used by the chat block flow (out of the room-popup
     // redesign scope). The room block popup uses blockBody in-modal instead.
-    blockConfirm: (name: string) => string;
     blockError: string;
     report: string;
     reportTitle: (name: string) => string;
@@ -385,6 +384,10 @@ type Dict = {
     endedTitle: string;
     endedBody: string;
     startAgain: string;
+    // Last-resort screen when a page crashes (app/global-error.tsx).
+    crashTitle: string;
+    crashBody: string;
+    reload: string;
   };
 };
 
@@ -640,7 +643,6 @@ export const t: Record<Locale, Dict> = {
       blockReasonOptional: "Add a reason (optional)",
       blockReason: "Reason for blocking",
       blockSubmit: "Block this person",
-      blockConfirm: (name) => `Block ${name}? You won’t see each other on Amourette anymore, and your conversations will be closed. This person won’t be told.`,
       blockError: "Couldn’t block this person. Try again.",
       report: "Report",
       reportTitle: (name) => `Report ${name}`,
@@ -712,6 +714,9 @@ export const t: Record<Locale, Dict> = {
       endedTitle: "Your session has ended",
       endedBody: "Amourette can no longer find your profile on this phone and cannot recover it. If you booked, your reservation and its QR code stay valid.",
       startAgain: "Create a new profile",
+      crashTitle: "This page got stuck",
+      crashBody: "Reload the page to pick up where you left off.",
+      reload: "Reload the page",
     },
   },
   fr: {
@@ -966,7 +971,6 @@ export const t: Record<Locale, Dict> = {
       blockReasonOptional: "Ajouter un motif (facultatif)",
       blockReason: "Motif du blocage",
       blockSubmit: "Bloquer cette personne",
-      blockConfirm: (name) => `Bloquer ${name} ? Vous ne vous verrez plus sur Amourette et vos conversations seront fermées. Cette personne ne sera pas prévenue.`,
       blockError: "Impossible de bloquer cette personne. Réessaie.",
       report: "Signaler",
       reportTitle: (name) => `Signaler ${name}`,
@@ -1038,6 +1042,9 @@ export const t: Record<Locale, Dict> = {
       endedTitle: "Ta session a pris fin",
       endedBody: "Amourette ne retrouve plus ton profil sur ce téléphone et ne peut pas le récupérer. Si tu as réservé, ta réservation et son QR restent valables.",
       startAgain: "Créer un nouveau profil",
+      crashTitle: "La page s’est bloquée",
+      crashBody: "Recharge la page pour reprendre où tu en étais.",
+      reload: "Recharger la page",
     },
   },
   es: {
@@ -1288,7 +1295,6 @@ export const t: Record<Locale, Dict> = {
       blockReasonOptional: "Añadir un motivo (opcional)",
       blockReason: "Motivo del bloqueo",
       blockSubmit: "Bloquear a esta persona",
-      blockConfirm: (name) => `¿Bloquear a ${name}? Dejaréis de veros en Amourette y vuestras conversaciones se cerrarán. Esta persona no recibirá ningún aviso.`,
       blockError: "No se ha podido bloquear a esta persona. Inténtalo de nuevo.",
       report: "Reportar",
       reportTitle: (name) => `Reportar a ${name}`,
@@ -1360,6 +1366,9 @@ export const t: Record<Locale, Dict> = {
       endedTitle: "Tu sesión ha terminado",
       endedBody: "Amourette ya no encuentra tu perfil en este teléfono y no puede recuperarlo. Si has reservado, tu reserva y su código QR siguen siendo válidos.",
       startAgain: "Crear un perfil nuevo",
+      crashTitle: "La página se ha bloqueado",
+      crashBody: "Recarga la página para seguir donde lo dejaste.",
+      reload: "Recargar la página",
     },
   },
 };

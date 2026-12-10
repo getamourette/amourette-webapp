@@ -114,7 +114,7 @@ export function EmptyLiveRoom({
         <button
           type="button"
           onClick={onLeave}
-          className="mt-8 self-center text-xs text-taupe/70 transition-colors hover:text-taupe"
+          className="mt-4 inline-flex min-h-11 items-center self-center px-3 text-xs text-taupe/70 transition-colors hover:text-taupe"
         >
           {s.leave}
         </button>

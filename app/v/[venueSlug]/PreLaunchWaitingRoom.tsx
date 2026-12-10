@@ -103,7 +103,7 @@ export function PreLaunchWaitingRoom({
             <button
               type="button"
               onClick={onLeave}
-              className="mt-3 self-center text-xs text-taupe/70 transition-colors hover:text-taupe"
+              className="inline-flex min-h-11 items-center justify-center self-center px-3 text-xs text-taupe/70 transition-colors hover:text-taupe"
             >
               {s.leave}
             </button>
