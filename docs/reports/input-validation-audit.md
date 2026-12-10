@@ -1944,6 +1944,19 @@ existing lifetimes. Logic tests cover resource states, cancellation, coalescing
 and malformed owner responses; the isolated room browser journey observes HTTP
 and WebSocket traffic and exercises departures, retries and recovery.
 
+Room unread badges (#669). The Realtime `messages` INSERT payload is a
+server-produced row already filtered by RLS; the room reads `id`, `match_id`,
+`sender_id` and `created_at` from it and ignores a row whose `match_id` is not
+one of its current matches. `id` (message UUID) is used only as a memory-only
+deduplication key: a message already counted by a read is not counted again
+when its event arrives later. A timed reread of the same four columns, limited
+to the current matches, runs every 20 s while the room is visible and the guest
+has a match; it replaces the unread counts only when no Realtime message, room
+reread, like, participant change or match change happened meanwhile
+(`lib/room-unread-poll.ts`). A failed read changes nothing and shows nothing.
+Nothing is persisted and nothing is authorized by these values.
+`scripts/test-room-unread-poll.ts`, `tests/room/unread-without-realtime.spec.ts`.
+
 ### Returning-home bio display (#209 review follow-up, 2026-09-18)
 
 The optional, boundary-trimmed bio still accepts at most 300 Unicode code points;

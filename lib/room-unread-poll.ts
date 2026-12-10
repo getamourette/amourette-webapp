@@ -19,3 +19,11 @@ export function nextUnread(current: Record<string, number>, polled: Record<strin
   const ids = new Set([...Object.keys(current), ...Object.keys(polled)]);
   return [...ids].every(id => (current[id] ?? 0) === (polled[id] ?? 0)) ? current : polled;
 }
+
+// A Realtime message raises the badge only if no read has counted it yet: a
+// reread can include a message whose Realtime event arrives afterwards.
+export function acceptLiveMessage(counted: Set<string>, id: string) {
+  if (counted.has(id)) return false;
+  counted.add(id);
+  return true;
+}

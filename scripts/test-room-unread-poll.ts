@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 // @ts-expect-error -- executed by node --experimental-strip-types, not bundled.
-import { nextUnread, pollIsCurrent } from "../lib/room-unread-poll.ts";
+import { acceptLiveMessage, nextUnread, pollIsCurrent } from "../lib/room-unread-poll.ts";
 
 // Sequence from review: the timed reread reads 0 unread, then a Realtime message
 // raises the badge to 1, then the reread's answer lands. It must be dropped.
@@ -30,4 +30,16 @@ assert.deepEqual(nextUnread({}, { m1: 2 }), { m1: 2 }, "a missed message appears
 assert.deepEqual(nextUnread({ m1: 1 }, {}), {}, "a conversation read elsewhere clears its badge");
 const same = { m1: 1 };
 assert.equal(nextUnread(same, { m1: 1 }), same, "an unchanged reread keeps the same object (no re-render)");
+// Reverse order, from review: the reread already counted message "a", then its
+// Realtime event arrives. It must not count "a" a second time.
+let counted = new Set(["a"]);
+let shown: Record<string, number> = { m1: 1 };
+if (acceptLiveMessage(counted, "a")) shown = { m1: shown.m1 + 1 };
+assert.deepEqual(shown, { m1: 1 }, "a message counted by the reread is not counted again by Realtime");
+// A new message still raises the badge, exactly once even if delivered twice.
+if (acceptLiveMessage(counted, "b")) shown = { m1: shown.m1 + 1 };
+if (acceptLiveMessage(counted, "b")) shown = { m1: shown.m1 + 1 };
+assert.deepEqual(shown, { m1: 2 });
+counted = new Set();
+assert.equal(acceptLiveMessage(counted, "c"), true, "nothing counted yet: the event counts");
 console.log("room unread poll: ok");
