@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { mockNameUi, nameIds, nameUiState } from './name-ui-fixture';
 import { t } from '../../lib/strings';
+import { rememberFeedOrder } from './feed-order';
 
 // A live room served entirely from mocks: Alice sees Bob, Charlie, Dana and
 // Eve. Shared by the room specs that need no database (#473, #483).
@@ -25,9 +26,13 @@ export type Room = {
   nightStatus?: string;
 };
 
-export async function mockRoom(page: Page, room: Room, locale: 'en' | 'fr' | 'es' = 'en', options: { signedIn?: boolean } = {}) {
+export async function mockRoom(page: Page, room: Room, locale: 'en' | 'fr' | 'es' = 'en', options: { signedIn?: boolean; viewer?: 'alice' | 'bob'; serverOrder?: boolean } = {}) {
   const context = page.context();
-  await mockNameUi(context, nameUiState(), 'alice', locale, options);
+  const { viewer = 'alice', serverOrder = true, ...nameOptions } = options;
+  await mockNameUi(context, nameUiState(), viewer, locale, nameOptions);
+  // Most specs are written for the server order (check-in, Bob first); the
+  // feed-shuffle spec turns this off to see the guest's own order.
+  if (serverOrder) await rememberFeedOrder(context, names.map(first => ids[first]), nameIds[viewer]);
   await context.addInitScript(() => {
     localStorage.setItem('amourette-room-hint-dismissed', '1');
     sessionStorage.setItem('amourette-entered:test-bar', '1');

@@ -56,7 +56,7 @@ export function feedTransition(
 // order. The card under the thumb therefore never changes because of a read.
 // The fresh rows are kept, so updated photos and tags still land.
 export function keepFeedOrder<T extends { id: string }>(
-  previous: readonly T[],
+  previous: readonly { id: string }[],
   next: readonly T[]
 ): T[] {
   const fresh = new Map(next.map((row) => [row.id, row]));
@@ -72,4 +72,72 @@ export function firstArrival(
   nextIds: readonly string[]
 ): string | null {
   return nextIds.find((id) => !previousIds.includes(id)) ?? null;
+}
+
+// Each guest's own order for the night (#493 follow-up): nobody sits at the
+// top of everyone's feed because they checked in early. The rank of a profile
+// is a hash of the viewer, the night and that profile's id only, never of
+// likes, matches, blocks or any other private state, so it reveals nothing.
+// The same guest gets the same order all night; two guests get different ones.
+function feedRank(seed: string, id: string): number {
+  let hash = 0x811c9dc5;
+  for (const char of `${seed}:${id}`) {
+    hash ^= char.codePointAt(0)!;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  // Final mix (murmur3 fmix32): ids differ only in a few characters, and
+  // FNV-1a alone would keep similar ids in similar places.
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
+export function feedSeed(viewerId: string, nightId: string): string {
+  return `${viewerId}:${nightId}`;
+}
+
+export function shuffledFeed<T extends { id: string }>(rows: readonly T[], seed: string): T[] {
+  return rows
+    .map((row) => ({ row, rank: feedRank(seed, row.id) }))
+    .sort((a, b) => a.rank - b.rank || (a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0))
+    .map(({ row }) => row);
+}
+
+// The feed after a read. Profiles already shown keep their place
+// (keepFeedOrder) and anyone new is appended in this guest's order. On the
+// first read of a page, `remembered` (the ids this guest's feed showed last,
+// for this night) stands in for the cards already shown, so a reload, a return
+// from a chat or a reopened phone finds the same cards in the same places, and
+// someone who arrived meanwhile is appended at the bottom.
+export function feedOrder<T extends { id: string }>(
+  previous: readonly { id: string }[],
+  next: readonly T[],
+  seed: string,
+  remembered: readonly string[]
+): T[] {
+  const shown = previous.length > 0 ? previous : remembered.map((id) => ({ id }));
+  return keepFeedOrder(shown, shuffledFeed(next, seed));
+}
+
+// Browser storage for the remembered order: one key per guest and night,
+// holding profile ids only. Anything malformed (not a list of distinct
+// profile ids, or more than the bound) reads as no memory.
+export const FEED_ORDER_KEY_PREFIX = "amourette-feed-order:";
+export const FEED_ORDER_MAX_IDS = 500;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function feedOrderKey(viewerId: string, nightId: string): string {
+  return `${FEED_ORDER_KEY_PREFIX}${viewerId}:${nightId}`;
+}
+
+export function parseFeedOrder(raw: string | null): string[] {
+  if (!raw || raw.length > FEED_ORDER_MAX_IDS * 40) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value) || value.length > FEED_ORDER_MAX_IDS) return [];
+    const valid = value.every((id) => typeof id === "string" && UUID.test(id)) && new Set(value).size === value.length;
+    return valid ? (value as string[]) : [];
+  } catch {
+    return [];
+  }
 }
