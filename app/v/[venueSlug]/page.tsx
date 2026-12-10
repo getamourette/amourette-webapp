@@ -1091,9 +1091,14 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
             loadMatches(venueRow.id, user.id),
           ]);
         if (signal.aborted) return;
-        // On arrival, start the first card's photo before the room renders. A
-        // match is not a card: its portrait is not loaded for nothing (#640).
-        const firstCard = firstFeed.find(candidate => !matchState.matches.some(match => match.other.id === candidate.id));
+        // On arrival, start the first card's photo before the room renders:
+        // the first card of this guest's own order (feedOrder), not of the
+        // server's check-in order, or a card off screen would share the slow
+        // network with the one on screen. A match is not a card: its portrait
+        // is not loaded for nothing (#640).
+        const remembered = rememberedFeed(user.id, venueNightId);
+        const firstCard = feedOrder([], firstFeed, feedSeed(user.id, venueNightId), remembered)
+          .find(candidate => !matchState.matches.some(match => match.other.id === candidate.id));
         if (firstCard && !knowsProfile(firstCard.id)) prefetchProfilePhoto(firstCard.id, false);
         let candidatesData = firstFeed;
         // Counted from the end of the first load: a slow network must not use
@@ -1106,7 +1111,6 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         }
         const feedSettled = feedGeneration === participantGeneration();
 
-        const remembered = rememberedFeed(user.id, venueNightId);
         setCandidates(previous => feedSettled ? feedOrder(previous, candidatesData, feedSeed(user.id, venueNightId), remembered) : []);
         if (isVisible && feedSettled) setFeedLoadedNightId(venueNightId);
         setRoomCount(roomCountData);
