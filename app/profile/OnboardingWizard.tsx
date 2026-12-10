@@ -130,18 +130,22 @@ export function OnboardingWizard({
   if (step === PREVIEW_STEP) {
     return (
       <div key="preview" data-testid="onboarding-confirmation" className="onb-step grid h-[100dvh] grid-rows-[auto_minmax(8rem,1fr)_auto] overflow-y-auto">
-        <div className="px-6 pt-[max(.5rem,env(safe-area-inset-top))]">
+        {/* The arrow keeps its 44px target; the title says what this card is. */}
+        <div className="grid grid-cols-[2.75rem_1fr_2.75rem] items-center px-6 pt-[max(.5rem,env(safe-area-inset-top))]">
           <button type="button" disabled={saving} onClick={goBack} aria-label={s.back}
             className="inline-flex min-h-11 min-w-11 items-center justify-center font-label text-xs uppercase tracking-widest text-taupe transition hover:text-cream disabled:opacity-50">
             <span aria-hidden>←</span>
           </button>
+          <h1 className="night-kicker text-center text-[0.6875rem] leading-snug tracking-[0.2em]">{s.onb.previewKicker}</h1>
         </div>
         {/* Scale the reference feed together; keep actual form actions outside it. */}
-        <div className="flex min-h-0 items-center justify-center px-6 pt-2">
+        {/* The label sits under the card, on the page background, where it stays
+            readable whatever the photo; the row reserves its line. */}
+        <div className="flex min-h-0 items-center justify-center px-6 pb-8 pt-2">
           <button type="button" disabled={saving} onClick={() => { settled(); setStep(1); }} aria-label={s.onb.changePhoto}
-            className="relative aspect-[9/19.5] h-full max-h-[34rem] max-w-full overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-champagne disabled:opacity-50">
+            className="relative aspect-[9/19.5] h-full max-h-[34rem] max-w-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-champagne disabled:opacity-50">
             {form.previewUrl && <FeedPhotoPreview src={form.previewUrl} firstName={form.firstName.trim() || s.firstName} bio={form.bio} likeLabel={s.crop.likePreview} />}
-            <span aria-hidden className="absolute inset-x-0 top-3 text-center font-label text-[10px] text-cream underline underline-offset-4">{s.onb.changePhoto}</span>
+            <span aria-hidden className="absolute left-1/2 top-full mt-2 -translate-x-1/2 whitespace-nowrap font-body text-xs text-taupe underline underline-offset-4">{s.onb.changePhoto}</span>
           </button>
         </div>
 
