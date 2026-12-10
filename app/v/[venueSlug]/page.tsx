@@ -5,6 +5,7 @@ import { OwnerProfileReview } from '@/components/OwnerProfileReview';
 import { useProfileReview } from '@/lib/useProfileReview';
 import { useTextCorrections } from '@/lib/useTextCorrections';
 import { publishedName } from '@/lib/text-moderation';
+import { cardNameRem, nameFontSize } from '@/lib/name-size';
 import { ProfilePhoto as AuthorizedPhoto, prefetchProfilePhoto } from "@/components/ProfilePhoto";
 import { clearPhotoCache, knowsProfile } from "@/lib/photo-cache";
 import { PhotoStatus } from "@/components/PhotoStatus";
@@ -3290,20 +3291,17 @@ function RoomFeedCard({
           room chrome now, so the card is pure identity. */}
       {/* Centered identity block: arrival kicker, name, bio, one short champagne
           hairline, then the discreet heart pill. Rises softly on mount. */}
-      <div className="room-card-enter absolute inset-x-6 bottom-11 text-center">
+      <div className="room-card-enter @container absolute inset-x-6 bottom-11 text-center">
         {c.justArrived && (
           <p className="night-kicker mb-3 text-[10px]">{s.justArrived}</p>
         )}
         <h2
           data-testid="room-profile-name"
-          className={`wordmark mx-auto line-clamp-2 max-w-full overflow-hidden pb-[0.1em] [overflow-wrap:anywhere] leading-[1.02] text-cream ${
-            Array.from(publishedName(c.first_name, locale)).length <= 18
-              ? "text-[3.25rem]"
-              : Array.from(publishedName(c.first_name, locale)).length <= 24
-                ? "text-[2.625rem]"
-                : "text-[2rem]"
-          }`}
-          style={{ textShadow: "0 1px 22px rgba(18,10,15,.7)" }}
+          className="wordmark mx-auto line-clamp-2 max-w-full overflow-hidden pb-[0.1em] [overflow-wrap:anywhere] leading-[1.02] text-cream"
+          style={{
+            fontSize: nameFontSize(publishedName(c.first_name, locale), cardNameRem(publishedName(c.first_name, locale))),
+            textShadow: "0 1px 22px rgba(18,10,15,.7)",
+          }}
         >
           {publishedName(c.first_name, locale)}
         </h2>

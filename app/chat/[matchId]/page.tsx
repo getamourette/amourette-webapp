@@ -1,6 +1,7 @@
 "use client";
 import { OwnerProfileReviewStatus } from '@/components/OwnerProfileReview';
 import { publishedName } from '@/lib/text-moderation';
+import { nameFontSize } from '@/lib/name-size';
 import { createParticipantRefresh, PARTICIPANT_EVENT, participantGeneration } from "@/lib/participant-refresh";
 
 import { useChatNameNotice, type ChatPartnerState } from "@/lib/useChatNameNotice";
@@ -1336,10 +1337,10 @@ function MatchChat({ matchId }: { matchId: string }) {
             </Dialog.Trigger>
             <Dialog.Portal>
               <Dialog.Overlay data-testid="chat-profile-overlay" className="fixed inset-0 z-50 bg-velvet/80 opacity-0 transition-opacity duration-200 data-[state=open]:opacity-100 motion-reduce:transition-none" />
-              <Dialog.Content data-testid="chat-profile-dialog" aria-describedby={other.bio ? "chat-profile-bio" : undefined} className="night-panel fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-t-[2rem] p-6 opacity-0 translate-y-2 transition-[opacity,transform] duration-200 data-[state=open]:translate-y-0 data-[state=open]:opacity-100 motion-reduce:transform-none motion-reduce:transition-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(28rem,calc(100vw-3rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[2rem] sm:data-[state=open]:-translate-x-1/2 sm:data-[state=open]:-translate-y-1/2">
+              <Dialog.Content data-testid="chat-profile-dialog" aria-describedby={other.bio ? "chat-profile-bio" : undefined} className="night-panel @container fixed inset-x-0 bottom-0 z-50 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-t-[2rem] p-6 opacity-0 translate-y-2 transition-[opacity,transform] duration-200 data-[state=open]:translate-y-0 data-[state=open]:opacity-100 motion-reduce:transform-none motion-reduce:transition-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(28rem,calc(100vw-3rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[2rem] sm:data-[state=open]:-translate-x-1/2 sm:data-[state=open]:-translate-y-1/2">
                 <Dialog.Close aria-label={s.closeProfile} className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full border border-cream/10 text-xl text-cream">×</Dialog.Close>
                 <ProfilePhoto profileId={other.id} src={other.photo_url} alt={publishedName(other.first_name, locale)} className="mx-auto mt-10 max-h-[65dvh] w-full rounded-xl object-contain" />
-                <Dialog.Title className="wordmark mt-5 text-center text-3xl [overflow-wrap:anywhere]">{publishedName(other.first_name, locale)}</Dialog.Title>
+                <Dialog.Title className="wordmark mt-5 text-center text-3xl [overflow-wrap:anywhere]" style={{ fontSize: nameFontSize(publishedName(other.first_name, locale), 1.875) }}>{publishedName(other.first_name, locale)}</Dialog.Title>
                 {other.bio && <Dialog.Description id="chat-profile-bio" className="mx-auto mt-4 max-w-sm whitespace-pre-wrap [overflow-wrap:anywhere] text-center font-light leading-relaxed text-taupe">{other.bio}</Dialog.Description>}
                 <Dialog.Close className="night-button night-button-primary mt-7 w-full px-5 py-3">{s.backToConversation}</Dialog.Close>
               </Dialog.Content>
