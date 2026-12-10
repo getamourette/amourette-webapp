@@ -56,6 +56,7 @@ import { orderMatchesByAttention } from "@/lib/match-order";
 import { endsAtVenueMidnight, nightEndTime } from "@/lib/night-end-time";
 import { backoffDelay } from "@/lib/retry-delay";
 import { readRevealedMatches, storeRevealedMatches } from "@/lib/revealed-matches";
+import { acceptLiveMessage, nextUnread, pollIsCurrent } from "@/lib/room-unread-poll";
 import { storageGet, storageKeys, storageRemove, storageSet } from "@/lib/safe-storage";
 
 // Public-facing profile: only the columns other users are ever allowed to see.
@@ -118,7 +119,7 @@ type MatchRow = Pick<
 
 type RoomMessage = Pick<
   Database["public"]["Tables"]["messages"]["Row"],
-  "match_id" | "sender_id" | "created_at"
+  "id" | "match_id" | "sender_id" | "created_at"
 >;
 
 type ActiveMatch = {
@@ -148,6 +149,8 @@ const JUST_ARRIVED_MS = 10 * 60_000;
 const PRESENCE_REFETCH_THROTTLE_MS = 2_500;
 // Realtime is the fast path; this slow poll repairs a missed lifecycle event.
 const VENUE_NIGHT_POLL_MS = 5_000;
+// Fallback reread of the unread badges, for when Realtime is silent.
+const ROOM_UNREAD_POLL_MS = 20_000;
 // Room entry retries after a failure, and the spread of re-entries at launch.
 const entryRetryDelay = (failures: number) => backoffDelay(failures, 2_000, 30_000);
 const LAUNCH_SPREAD_MS = 1_500;
@@ -218,6 +221,36 @@ function countUnreadMessages(messages: RoomMessage[], myId: string) {
     ]),
   );
   return countUnreadByMatch(messages, myId, markers);
+}
+
+// Messages of the given matches: the latest message time and my unread counts.
+async function loadMatchMessages(matchIds: string[], myId: string, signal: AbortSignal) {
+  const { data: messageRows, error: messageError } =
+    matchIds.length > 0
+      ? await supabase
+          .from("messages")
+          .select("id, match_id, sender_id, created_at")
+          .in("match_id", matchIds).abortSignal(signal)
+      : { data: [], error: null };
+  if (messageError && !signal.aborted) throw messageError;
+  const messages = (messageRows ?? []) as RoomMessage[];
+  const latestMessageByMatchId = messages.reduce<Record<string, string>>(
+    (latest, message) => {
+      if (
+        !latest[message.match_id] ||
+        Date.parse(message.created_at) > Date.parse(latest[message.match_id])
+      ) {
+        latest[message.match_id] = message.created_at;
+      }
+      return latest;
+    },
+    {},
+  );
+  return {
+    latestMessageByMatchId,
+    unread: countUnreadMessages(messages, myId),
+    messageIds: messages.map((message) => message.id),
+  };
 }
 
 function removeVenueChannel(channel: RealtimeChannel) {
@@ -395,6 +428,12 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
   const resources = venueResources(status);
   const reentryRequestedRef = useRef(false);
   const matchIdsRef = useRef<Set<string>>(new Set());
+  // Counts message events applied by Realtime; a timed reread that started
+  // before one of them is older than the badge and is dropped.
+  const liveMessageEvents = useRef(0);
+  // Messages already included in the unread counts, so a Realtime event for a
+  // message a reread already counted does not count it a second time.
+  const countedMessageIds = useRef<Set<string>>(new Set());
   const matchStackRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     meRef.current = me;
@@ -456,6 +495,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     setMatchedIds(new Set());
     setMatches([]);
     matchIdsRef.current = new Set();
+    countedMessageIds.current = new Set();
     setUnreadByMatchId({});
     setNewMatch(null);
     setRoomCount(null);
@@ -620,7 +660,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         .eq("venue_id", venueId)
         .gt("expires_at", new Date().toISOString())
         .abortSignal(signal);
-      if (signal.aborted) return { matches: [], unread: {} };
+      if (signal.aborted) return { matches: [], unread: {}, messageIds: [] };
       if (matchError) throw matchError;
       const activeMatches = (
         await Promise.all(
@@ -638,38 +678,16 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           })
         )
       ).filter((m): m is ActiveMatch => m !== null);
-      if (signal.aborted) return { matches: [], unread: {} };
-      const matchIds = activeMatches.map((match) => match.id);
-      const { data: messageRows, error: messageError } =
-        matchIds.length > 0
-          ? await supabase
-              .from("messages")
-              .select("match_id, sender_id, created_at")
-              .in("match_id", matchIds).abortSignal(signal)
-          : { data: [], error: null };
-      if (messageError && !signal.aborted) throw messageError;
-      const messages = (messageRows ?? []) as RoomMessage[];
-      const latestMessageByMatchId = messages.reduce<Record<string, string>>(
-        (latest, message) => {
-          if (
-            !latest[message.match_id] ||
-            Date.parse(message.created_at) > Date.parse(latest[message.match_id])
-          ) {
-            latest[message.match_id] = message.created_at;
-          }
-          return latest;
-        },
-        {},
-      );
+      if (signal.aborted) return { matches: [], unread: {}, messageIds: [] };
+      const { latestMessageByMatchId, unread, messageIds } = await loadMatchMessages(
+        activeMatches.map((match) => match.id), myId, signal);
       return {
         matches: activeMatches.map((match) => ({
           ...match,
           latestMessageAt: latestMessageByMatchId[match.id] ?? null,
         })),
-        unread: countUnreadMessages(
-          messages,
-          myId
-        ),
+        unread,
+        messageIds,
       };
     },
     [loadProfileById]
@@ -732,6 +750,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
       setMatches(matchState.matches);
       setMatchedIds(new Set(matchState.matches.map((m) => m.other.id)));
       setUnreadByMatchId(matchState.unread);
+      countedMessageIds.current = new Set(matchState.messageIds);
       // A match not revealed yet is picked up by the reveal queue below.
       setNewMatch(current => current && (matchState.matches.find(match => match.id === current.id) ?? null));
         setFeedValidation('verified');
@@ -1100,6 +1119,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
         for (const id of readRevealedMatches(user.id) ?? matchState.matches.map(match => match.id)) revealedMatchIds.current.add(id);
         setMatches(matchState.matches);
         setUnreadByMatchId(matchState.unread);
+        countedMessageIds.current = new Set(matchState.messageIds);
         setMatchedIds(new Set(matchState.matches.map((m) => m.other.id)));
 
         // Hold the arrival doorway for its readable minimum even if the room
@@ -1392,6 +1412,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           if (signal.aborted) return;
           const message = payload.new as RoomMessage;
           if (!matchIdsRef.current.has(message.match_id)) return;
+          liveMessageEvents.current++;
           setMatches((current) =>
             current.map((match) =>
               match.id === message.match_id &&
@@ -1408,6 +1429,7 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
           ) {
             return;
           }
+          if (!acceptLiveMessage(countedMessageIds.current, message.id)) return;
 
           setUnreadByMatchId((prev) => ({
             ...prev,
@@ -1424,6 +1446,42 @@ function VenueRoomSession({ venueSlug, onIdentityChange }: { venueSlug: string; 
     signal.addEventListener("abort", () => removeVenueChannel(channel), { once: true });
     return scope.stop;
   }, [matches.length, me, resources.social, resyncRoom]);
+
+  // Realtime alone is not enough for the badges: on weak mobile data the socket
+  // can fail to connect or stay half-open, and a guest in the room would never
+  // learn their match wrote. Reread the unread counts of the matches already on
+  // screen while visible, one request at a time. Matches themselves are not
+  // touched here (the participant revision check and full rereads own them),
+  // nor is the feed. A failed read stays silent; the next tick tries again.
+  useEffect(() => {
+    if (!me || matches.length === 0 || !resources.social || session.current.signal.aborted) return;
+    const scope = venueEffect(session.current.signal);
+    const signal = scope.signal;
+    let polling = false;
+    const stamp = () => [roomRevision.current, liveMessageEvents.current, participantGeneration()];
+    const poll = window.setInterval(() => {
+      if (polling || signal.aborted || document.visibilityState !== "visible") return;
+      if (statusRef.current !== "ready" && statusRef.current !== "invisible") return;
+      const matchIds = [...matchIdsRef.current];
+      if (matchIds.length === 0) return;
+      polling = true;
+      const started = stamp();
+      loadMatchMessages(matchIds, me.id, signal).then(({ latestMessageByMatchId, unread, messageIds }) => {
+        if (signal.aborted || !pollIsCurrent({ stamp: started, matchIds }, { stamp: stamp(), matchIds: matchIdsRef.current })) return;
+        countedMessageIds.current = new Set(messageIds);
+        setUnreadByMatchId(current => nextUnread(current, unread));
+        setMatches(current => {
+          const next = current.map(match => {
+            const latest = latestMessageByMatchId[match.id] ?? null;
+            return latest && latest !== match.latestMessageAt ? { ...match, latestMessageAt: latest } : match;
+          });
+          return next.some((match, index) => match !== current[index]) ? next : current;
+        });
+      }, () => {}).finally(() => { polling = false; });
+    }, ROOM_UNREAD_POLL_MS);
+    signal.addEventListener("abort", () => window.clearInterval(poll), { once: true });
+    return scope.stop;
+  }, [matches.length, me, resources.social]);
 
   // Re-derive "just arrived" once a minute so tags expire even in a quiet room
   // (the clock is only read in callbacks — render stays pure).
