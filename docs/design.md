@@ -969,14 +969,15 @@ Copy is approved in all three languages and implemented in the current #43 branc
 | Empty conversation (`chat.empty`) | Un message ici avant d’aller vous parler ? | A quick message here before going to talk? | ¿Un mensaje aquí antes de ir a hablar? |
 | Return (`chat.backToRoom`) | Retour à la soirée | Back to tonight | Volver a la noche |
 | Send (`chat.send`) | Envoyer | Send | Enviar |
-| First suggestion | Tu es vers où dans le bar ? | Where are you in the bar? | ¿Dónde estás en el bar? |
-| Second suggestion | On se retrouve près du comptoir ? | Want to meet by the bar? | ¿Nos vemos junto a la barra? |
-| Third suggestion | Je passe te dire bonsoir ? | Shall I come say hi? | ¿Me acerco a saludarte? |
+| First suggestion | La soirée te plaît jusqu’ici ? | Enjoying the night so far? | ¿Te está gustando la noche? |
+| Second suggestion | Tu me fais signe quand ça te dit ? | Let me know when you feel like it? | ¿Me avisas cuando te apetezca? |
+| Third suggestion | On tente le bonjour en vrai ? | Shall we try saying hi in person? | ¿Probamos a saludarnos en persona? |
 
 Explicitly attach the time limit to the conversation. The proposed "Pour ce soir"
 under the reciprocal-interest title could instead imply that the interest itself
 expires. The empty state invites a first word without pressure, and the suggestions
-help participants find each other in person. Selecting a suggestion fills the draft;
+open the exchange and leave the other person the choice of the moment (reworded on
+2026-12-10, `docs/decisions/2026-12-10-chat-suggestions-leave-the-choice.md`). Selecting a suggestion fills the draft;
 the participant still chooses whether to send it. Preserve that behavior and existing
 night-scoped access, messaging availability and retention rules.
 
