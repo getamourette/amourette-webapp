@@ -8,7 +8,7 @@ import { test, expect } from "../helpers/fixtures";
 const MESSAGE_POLL_MS = 15_000;
 
 test("an open chat receives a reply while Realtime is silent", async ({ data, contextFor }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
   const venue = await data.venue();
   const alice = await data.identity("Alice", "woman");
   const bob = await data.identity("Bob", "man");
@@ -47,10 +47,24 @@ test("an open chat receives a reply while Realtime is silent", async ({ data, co
     .toHaveAttribute("data-delivery-state", "confirmed");
   const sentAt = Date.now();
 
-  // Without Realtime, only the timed reread can bring the reply in.
+  // The next timed reread fails (weak network): it must stay silent and the
+  // following tick must still bring the reply in.
+  const isMessagesRead = (url: string, method: string) => method === "GET" && url.includes("/rest/v1/messages?");
+  let failedReads = 0;
+  await alicePage.route("**/rest/v1/messages?**", route => {
+    if (failedReads > 0 || !isMessagesRead(route.request().url(), route.request().method())) return route.fallback();
+    failedReads += 1;
+    return route.fulfill({ status: 503, json: { message: "Synthetic network failure" } });
+  });
   const received = alicePage.getByTestId("chat-message").filter({ hasText: reply });
+  await expect.poll(() => failedReads, { timeout: MESSAGE_POLL_MS + 10_000 }).toBe(1);
+  await alicePage.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(received).toHaveCount(0);
+  await expect(alicePage.getByTestId("chat-input")).toBeVisible();
+
+  // Without Realtime, only the next timed reread can bring the reply in.
   await expect(received).toBeVisible({ timeout: MESSAGE_POLL_MS + 10_000 });
-  expect(Date.now() - sentAt).toBeLessThan(MESSAGE_POLL_MS + 10_000);
+  expect(Date.now() - sentAt).toBeLessThan(2 * MESSAGE_POLL_MS + 10_000);
   await expect(received).toBeInViewport();
   expect(navigations, "Alice never left or reloaded the conversation").toBe(0);
 
