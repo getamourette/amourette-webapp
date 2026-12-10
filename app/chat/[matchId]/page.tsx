@@ -103,6 +103,8 @@ const TYPING_LINGER_MS = 1_500;
 // new messages pin, and the jump-to-latest control stays hidden.
 const AT_BOTTOM_SLACK_PX = 80;
 const DELIVERY_TIMEOUT_MS = 12_000;
+// Fallback reread of an open conversation, for when Realtime is silent.
+const MESSAGE_POLL_MS = 15_000;
 // A run of consecutive bubbles from the same sender breaks once the gap since
 // the previous message exceeds this — the usual messaging-app convention, so
 // a reply minutes later still reads as its own exchange rather than being
@@ -265,7 +267,7 @@ function MatchChat({ matchId }: { matchId: string }) {
     setMessages((prev) => mergeMessages(prev, [message]));
   }, []);
 
-  const resyncMessages = useCallback(async () => {
+  const resyncMessages = useCallback(async (isCurrent: () => boolean = () => true) => {
     const { data, error } = await supabase
       .from("messages")
       .select(MESSAGE_COLUMNS)
@@ -273,6 +275,8 @@ function MatchChat({ matchId }: { matchId: string }) {
       .order("created_at", { ascending: true })
       .order("id", { ascending: true });
     if (error) throw error;
+    // A reread that lands after the conversation closed must not refill it.
+    if (!isCurrent()) return;
     const serverMessages = (data ?? []) as ServerMessage[];
     for (const message of serverMessages) {
       confirmedMessageIdsRef.current.add(message.id);
@@ -694,7 +698,22 @@ function MatchChat({ matchId }: { matchId: string }) {
     };
     window.addEventListener("online", resync);
     document.addEventListener("visibilitychange", resync);
+    // Realtime alone is not enough: on weak mobile data the socket can fail to
+    // connect or stay half-open, and a guest watching the conversation would
+    // never see the reply. Reread while visible, one request at a time; a failed
+    // read stays silent and the next tick tries again.
+    let active = true;
+    let polling = false;
+    const poll = window.setInterval(() => {
+      if (polling || document.visibilityState !== "visible") return;
+      polling = true;
+      void resyncMessages(() => active)
+        .catch(() => {})
+        .finally(() => { polling = false; });
+    }, MESSAGE_POLL_MS);
     return () => {
+      active = false;
+      window.clearInterval(poll);
       window.removeEventListener("online", resync);
       document.removeEventListener("visibilitychange", resync);
     };
