@@ -393,7 +393,9 @@ async function decodeImage(src: string) {
   image.src = src;
   // Wait for usable pixels, retaining the image across the await. Reopening a
   // cached original must not depend on a detached image's load notification.
-  await image.decode();
+  // WebKit's decode() rejects a photo missing its last bytes, which it displays
+  // all the same: only a photo it cannot load at all is unusable.
+  try { await image.decode(); } catch { return loadNativeImage(src); }
   photoMeasure('crop.decode', started, { width: image.naturalWidth, height: image.naturalHeight });
   if (!image.naturalWidth || !image.naturalHeight) throw new Error("Photo could not be loaded");
   return image;

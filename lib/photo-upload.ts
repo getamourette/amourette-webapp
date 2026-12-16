@@ -13,6 +13,15 @@ export type PhotoType = typeof PHOTO_TYPES[number];
 export function isPhotoType(value: unknown): value is PhotoType {
   return typeof value === 'string' && PHOTO_TYPES.some(type => type === value);
 }
+// The type the first bytes prove, whatever the file claims to be.
+export function photoSignatureType(bytes: Uint8Array): PhotoType | undefined {
+  const starts = (signature: number[], offset = 0) =>
+    bytes.length >= offset + signature.length && signature.every((byte, index) => bytes[offset + index] === byte);
+  if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
+  return undefined;
+}
 export function isPhotoCrop(value: unknown): value is PhotoCrop {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const area = value as Record<string, unknown>;

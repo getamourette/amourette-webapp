@@ -21,11 +21,3 @@ export function hasHeicBrand(bytes: Uint8Array): boolean {
   return brands.some(brand => brand === 'heic' || brand === 'heix') &&
     !brands.some(brand => ['msf1', 'hevc', 'hevx', 'avis', 'avif'].includes(brand));
 }
-
-// Pickers sometimes provide an empty MIME type. Inspect bytes in that case;
-// filenames alone never authorize a new format. A picker-produced JPEG stays JPEG.
-export async function normalizePhotoFileType(file: File): Promise<File> {
-  if (file.type !== '' && file.type !== 'application/octet-stream') return file;
-  if (!hasHeicBrand(new Uint8Array(await file.slice(0, 4096).arrayBuffer()))) return file;
-  return new File([file], file.name, { type: 'image/heic', lastModified: file.lastModified });
-}

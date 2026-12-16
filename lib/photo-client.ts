@@ -3,13 +3,13 @@ import { PHOTO_STAGING_BUCKET, MAX_PHOTO_OUTPUT_BYTES, PHOTO_SAVE_TIMEOUT_MS, PH
   isPhotoType, isPhotoCrop, photoUploadTimeoutMs, type PhotoCrop } from './photo-upload';
 import { isHeicType } from './heic';
 import { photoMeasure } from './photo-performance';
-import { optimizePhotoUpload } from './optimize-photo-upload';
+import { optimizePhotoUpload, reencodePhoto } from './optimize-photo-upload';
 export const photos = supabase;
 async function requirePhotoResponse(response: Response) {
   if (response.ok) return;
   const details: unknown = await response.json().catch(() => null);
   const error = typeof details === 'object' && details !== null && 'error' in details ? details.error : null;
-  throw new Error(response.status === 409 ? 'stale' : error === 'source_missing' ? 'source_missing' : error === 'upload_missing' ? 'upload_missing' : response.status === 503 && error === 'converter_busy' ? 'busy' : response.status === 422 ? 'rejected' : error === 'precheck_failed' ? 'review' : error === 'crop_too_large' ? 'crop_too_large' : error === 'bio_too_long' ? 'bio_too_long' : error === 'unsupported_heic' ? 'unsupported_heic' : error === 'heic_too_large' ? 'heic_too_large' : 'upload');
+  throw new Error(response.status === 409 ? 'stale' : error === 'source_missing' ? 'source_missing' : error === 'upload_missing' ? 'upload_missing' : response.status === 503 && error === 'converter_busy' ? 'busy' : response.status === 422 ? 'rejected' : error === 'precheck_failed' ? 'review' : error === 'crop_too_large' ? 'crop_too_large' : error === 'bio_too_long' ? 'bio_too_long' : error === 'unsupported_heic' ? 'unsupported_heic' : error === 'heic_too_large' ? 'heic_too_large' : response.status === 400 && error === 'invalid_photo' ? 'invalid_photo' : 'upload');
 }
 
 // #278: the server's stored conversion of each HEIC selection, by original file.
@@ -107,7 +107,22 @@ async function photoSession() {
 // and claiming another ticket. Kept under the ticket's ten-minute limit.
 const stagedUploads = new WeakMap<File, { command: string; ticket: string; usableUntil: number }>();
 
+// The server refuses a file with the slightest damage, which the phone displays
+// without a word. Sending it again can never work: send what the guest sees, one
+// time, as a new JPEG. The server validates that one just as strictly (#672).
 export async function submitPhoto(file: File, revision: number, profile?: Record<string, unknown>, crop?: PhotoCrop, roundSourceCrop?: PhotoCrop,
+  onRetry?: (reason: 'busy' | 'network') => void) {
+  try {
+    return await submitPhotoFile(file, revision, profile, crop, roundSourceCrop, onRetry);
+  } catch (error) {
+    if (!(error instanceof Error) || error.message !== 'invalid_photo') throw error;
+    const visible = await reencodePhoto(file, roundSourceCrop);
+    if (!visible) throw error;
+    return submitPhotoFile(visible.file, revision, profile, crop, visible.roundSourceCrop, onRetry);
+  }
+}
+
+async function submitPhotoFile(file: File, revision: number, profile?: Record<string, unknown>, crop?: PhotoCrop, roundSourceCrop?: PhotoCrop,
   onRetry?: (reason: 'busy' | 'network') => void) {
   const headers = await photoSession();
   const converted = convertedSources.get(file);
