@@ -44,6 +44,11 @@ for (const [path, expected] of [
   ['lib/chat-delivery.ts', 'tests/profile/chat-preview.spec.ts'],
   ['app/v/[venueSlug]/page.tsx', 'tests/match-chat/chat.spec.ts'],
   ['components/ProfilePhoto.tsx', 'tests/moderation/photos.spec.ts'],
+  ['components/ProfilePhoto.tsx', 'tests/room/photo-cache.spec.ts'],
+  ['components/PhotoStatus.tsx', 'tests/room/consent-revalidation.spec.ts'],
+  ['lib/usePhotoState.ts', 'tests/room/card-gestures.spec.ts'],
+  ['lib/match-order.ts', 'tests/room/match-row.spec.ts'],
+  ['lib/chat-read-state.ts', 'tests/room/unread-without-realtime.spec.ts'],
   ['app/admin/PhotoQueue.tsx', 'tests/profile/chat-preview.spec.ts'],
   ['app/admin/ProfileReview.module.css', 'tests/admin/profile-review-layout.spec.ts'],
   ['app/admin/NightPage.tsx', 'tests/admin/night-page.spec.ts'],
@@ -93,6 +98,19 @@ for (const [path, expected] of [
   assert.equal(plan.mode, 'targeted', path);
   assert.ok(covers(plan, smoke), `${path} retains the common journey`);
   assert.ok(covers(plan, expected), `${path} covers ${expected}`);
+}
+// Every file of the guest's room runs the journeys that open it, wherever the
+// room's parts live: a part added later cannot escape them.
+const roomFiles = readdirSync('app/v', { recursive: true, withFileTypes: true })
+  .filter(entry => entry.isFile()).map(entry => `${entry.parentPath}/${entry.name}`.replaceAll('\\', '/'));
+assert.ok(roomFiles.some(path => path.includes('/_room/')), 'the room parts are read');
+for (const path of [...roomFiles, 'app/v/[venueSlug]/_room/new-part/useNewPart.ts']) {
+  const plan = selectPlan([path]);
+  assert.equal(plan.mode, 'targeted', path);
+  for (const spec of ['tests/room/card-gestures.spec.ts', 'tests/match-chat/chat.spec.ts', 'tests/moderation/photos.spec.ts',
+    'tests/profile/chat-preview.spec.ts', 'tests/admin/remove-for-tonight.spec.ts', smoke]) {
+    assert.ok(covers(plan, spec), `${path} covers ${spec}`);
+  }
 }
 // The founder console no longer drags the participant profile and chat suites.
 assert.ok(!covers(selectPlan(['app/admin/NightPage.tsx']), 'tests/profile/editor-back.spec.ts'));

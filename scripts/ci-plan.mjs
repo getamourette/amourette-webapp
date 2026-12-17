@@ -36,9 +36,17 @@ function suitesFor(path) {
   // rendered-width check (tests/layout/font-metrics.spec.ts, #607) cover them.
   if (path === 'app/fonts.ts' || path.startsWith('app/fonts/')) return [overflowSweep];
   if (path.startsWith('app/profile/') || path === 'lib/profile.ts') return profile;
-  if (path.startsWith('app/chat/') || ['lib/chat-delivery.ts', 'lib/chat-read-state.ts', 'lib/match-order.ts'].includes(path)) return chat;
-  if (path.startsWith('app/api/profile-photo/') || path.startsWith('components/Photo') || path === 'components/ProfilePhoto.tsx' || ['lib/photo-client.ts', 'lib/photo-moderation.ts', 'lib/usePhotoState.ts', 'lib/server/photo-validation.ts'].includes(path)) return photo;
-  if (path.startsWith('app/v/') || path === 'lib/empty-room.ts') return [...profile, ...chat, 'tests/room'];
+  // The room's match row and unread badges read both of these too.
+  if (['lib/chat-read-state.ts', 'lib/match-order.ts'].includes(path)) return [...chat, 'tests/room'];
+  if (path.startsWith('app/chat/') || path === 'lib/chat-delivery.ts') return chat;
+  // Cards, matches and the room's own photo notices are built on these.
+  if (path.startsWith('components/Photo') || path === 'components/ProfilePhoto.tsx' || path === 'lib/usePhotoState.ts') return [...photo, 'tests/room'];
+  if (path.startsWith('app/api/profile-photo/') || ['lib/photo-client.ts', 'lib/photo-moderation.ts', 'lib/server/photo-validation.ts'].includes(path)) return photo;
+  // The whole room, `_room/` parts included, keeps one broad selection: the parts
+  // load in one page, empty themselves together and share browser storage with the
+  // chat, so a defect in any of them can surface in any journey through the room.
+  // The console spec is the one that opens the guest's room to see her removed.
+  if (path.startsWith('app/v/') || path === 'lib/empty-room.ts') return [...profile, ...chat, 'tests/room', 'tests/admin/remove-for-tonight.spec.ts'];
   // Profile and photo review screens share their components with the participant side.
   if (/^app\/admin\/(?:AdminProfileReview|ModerationQueue|NameCorrectionQueue|PhotoQueue|ProfileReview|TextReview)\./.test(path)) return [...photo, 'tests/admin/profile-review-layout.spec.ts'];
   if (path.startsWith('app/admin/') || path.startsWith('app/api/admin/') || /^lib\/(?:admin-(?:dashboard|night-creation|venues)|night-report)\.ts$/.test(path)) return operations;
