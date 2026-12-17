@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 // Node's type-stripping runner requires the source extension; the application
 // tsconfig deliberately does not enable TS-extension imports.
 // @ts-expect-error -- executed by node --experimental-strip-types, not bundled.
@@ -33,14 +33,16 @@ assert.doesNotMatch(publicPage, /<UnsubscribeClient[^>]*token=/, "raw token is n
 
 // #617: the night asks for no email. The next-nights opt-in lives on the
 // booking form; the room cards point to Instagram instead.
-const roomSources = ["RoomCards.tsx", "PreLaunchWaitingRoom.tsx", "EmptyLiveRoom.tsx", "page.tsx"]
-  .map(file => [file, readFileSync(`app/v/[venueSlug]/${file}`, "utf8")] as const);
-for (const [file, source] of roomSources) {
-  assert.doesNotMatch(source, /subscribeEmail|getEmailSubscription|type="email"/, `${file} asks for no email during the night`);
+const roomDirectory = "app/v/[venueSlug]";
+const roomSource = (file: string) => readFileSync(`${roomDirectory}/${file}`, "utf8");
+const roomFiles = readdirSync(roomDirectory, { recursive: true }).map(String).filter(file => /\.tsx?$/.test(file));
+assert.ok(roomFiles.includes("page.tsx") && roomFiles.length > 4, "every room file is read");
+for (const file of roomFiles) {
+  assert.doesNotMatch(roomSource(file), /subscribeEmail|getEmailSubscription|type="email"/, `${file} asks for no email during the night`);
 }
-assert.match(roomSources[0][1], /href=\{INSTAGRAM_URL\}/, "the room card links to the Instagram account");
-for (const [file, source] of roomSources.slice(1)) {
-  assert.match(source, /<InstagramCard s=\{s\} \/>/, `${file} shows the Instagram card`);
+assert.match(roomSource("RoomCards.tsx"), /href=\{INSTAGRAM_URL\}/, "the room card links to the Instagram account");
+for (const file of ["PreLaunchWaitingRoom.tsx", "EmptyLiveRoom.tsx", "_room/entry/ClosedNightScreen.tsx", "_room/departure/DepartedScreen.tsx"]) {
+  assert.match(roomSource(file), /<InstagramCard s=\{s\} \/>/, `${file} shows the Instagram card`);
 }
 
 console.log("Email management UI contracts passed; the night asks for no email.");
