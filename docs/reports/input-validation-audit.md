@@ -2736,7 +2736,7 @@ Primary local sources:
   [subscription route](../../app/api/email/subscribe/route.ts),
   [email subscription migrations](../../supabase/migrations/20260728000001_canonical_email_subscriptions.sql),
   [delivery foundation](../../supabase/migrations/20260802000001_resend_email_delivery_foundation.sql).
-- [Room safety forms](../../app/v/[venueSlug]/page.tsx),
+- [Room safety forms](../../app/v/[venueSlug]/_room/safety),
   [chat writes and safety forms](../../app/chat/[matchId]/page.tsx),
   [current moderation/admin RPC definitions](../../supabase/migrations/20260729000001_admin_review_corrections.sql).
 - [Core SQL constraints](../../supabase/migrations/20260619000001_bloc0_core_schema.sql),

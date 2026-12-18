@@ -44,7 +44,7 @@ test venue and night, as a founder does in `/admin`.
    through the application: `POST /api/profile-photo/upload`, Storage signed
    upload of a 1080×1350 JPEG, `POST /api/profile-photo` (Sharp processing,
    profile creation). Photo review is off, as on the browser suites.
-3. **Entry**: the room entry sequence of `app/v/[venueSlug]/page.tsx`
+3. **Entry**: the room entry sequence of `app/v/[venueSlug]/_room/entry/useRoomEntry.ts`
    (venue, night, profile, age, presence history, `check_in`, night
    projection, feed, likes, matches, `record_room_arrival`). The night starts
    in `waiting` with a launch threshold of 4, so the first phones wait and
