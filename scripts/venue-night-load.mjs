@@ -19,9 +19,9 @@ import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 import { assertLocalAppTarget, assertLocalStackTarget } from './development-target.mjs';
 
-const POLL_MS = 5_000; // VENUE_NIGHT_POLL_MS, app/v/[venueSlug]/page.tsx
+const POLL_MS = 5_000; // VENUE_NIGHT_POLL_MS, app/v/[venueSlug]/_room/entry/useNightWatch.ts
 const REVISION_POLL_MS = 30_000; // PARTICIPANT_POLL_MS, lib/participant-refresh.ts
-const HEARTBEAT_MS = 120_000; // HEARTBEAT_MS, app/v/[venueSlug]/page.tsx
+const HEARTBEAT_MS = 120_000; // HEARTBEAT_MS, app/v/[venueSlug]/_room/entry/useHeartbeat.ts
 const CHAT_POLL_MS = 15_000; // chat partner state poll, app/chat/[matchId]/page.tsx
 const COALESCE_MS = 200; // PARTICIPANT_COALESCE_MS
 const LAUNCH_SPREAD_MS = 1_500; // re-entry spread when a waiting night goes live
@@ -255,7 +255,7 @@ class Participant {
     return matches;
   }
 
-  // readRoom in app/v/[venueSlug]/page.tsx: six reads plus one per match.
+  // readRoom in app/v/[venueSlug]/_room/live/useRoomReads.ts: six reads plus one per match.
   async readRoom(reason) {
     count(readRoomReasons, reason);
     const [candidates] = await Promise.all([
@@ -353,7 +353,7 @@ class Participant {
     return queue;
   }
 
-  // Room subscriptions and timers (app/v/[venueSlug]/page.tsx).
+  // Room subscriptions and timers (app/v/[venueSlug]/_room/).
   startRoom() {
     this.roomChannels = [];
     const epoch = ++this.roomEpoch;

@@ -1086,11 +1086,11 @@ needed. Read the scope summary before treating green checks as browser coverage.
 | Verified plain dictionary string values in `lib/strings.ts`, `lib/photo-strings.ts`, `lib/email-preference-strings.ts` | Lint, logic and build; the text overflow sweep (`tests/layout`) and no other E2E |
 | Other edits to those dictionaries (keys, functions, interpolations) | Lint, logic, build (type-checks every key); common journey, plus the photo or API validation suites for the photo/email dictionaries |
 | Profile/onboarding | Lint, logic, build; onboarding, profile and moderation suites |
-| Chat/delivery/read state/match ordering | Lint, logic, build; chat and profile chat-preview suites |
-| Photo components/API/moderation | Lint, logic, build; photo validation, moderation, onboarding, profile and chat suites |
+| Chat/delivery/read state/match ordering | Lint, logic, build; chat and profile chat-preview suites, plus the room suite for read state and match ordering, which the room reads too |
+| Photo components/API/moderation | Lint, logic, build; photo validation, moderation, onboarding, profile and chat suites, plus the room suite for the photo components and photo state |
 | Photo, name and text review screens of the founder console | Lint, logic, build; the photo row above plus the review layout spec |
 | Rest of the founder console (`app/admin`, `app/api/admin`, the dashboard, night-creation, venue and night-report helpers) and launch reservations (`app/api/launch`, `app/events`, `app/reservations`, `app/preview`, booking components, booking and launch helpers) | Lint, logic, build; admin, moderation, security, reservation and reservation API suites, plus the room identity spec and the three profile specs that end in the console |
-| Venue UI and empty-room states | Lint, logic, build; onboarding, profile, moderation, chat and room suites |
+| Venue UI (`app/v`, the room parts in `_room/` included) and empty-room states | Lint, logic, build; onboarding, profile, moderation, chat and room suites, plus the console spec that removes a guest from the room |
 | Legal, terms and privacy pages | Lint, logic, build; legal and privacy page specs (reservation terms and `lib/booking-privacy.ts` add the reservation row) |
 | Landing/email UI and email endpoints/helpers | Lint, logic, build; API validation suite |
 | A browser spec in any `tests/<area>/` folder, including a new one | Lint, logic, build; changed specs plus the common journey, then each changed spec 10 more times without retry |
