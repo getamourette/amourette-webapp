@@ -17,7 +17,8 @@ import { PhotoSection } from "./PhotoSection";
 import { invalidatePhotos, usePhotoState } from "@/lib/usePhotoState";
 import { MAX_PHOTO_SOURCE_BYTES, type PhotoCrop } from "@/lib/photo-upload";
 import { submitPhoto, recropPhoto, loadPhotoSource, preparePhotoPreview } from "@/lib/photo-client";
-import { isHeicType, normalizePhotoFileType } from '@/lib/heic';
+import { isHeicType } from '@/lib/heic';
+import { readSelectedPhoto } from '@/lib/photo-selection';
 import { MAX_PHOTO_PIXELS, photoPixelCount } from '@/lib/photo-dimensions';
 import { photoMeasure } from '@/lib/photo-performance';
 import { isGender, isInterestedIn } from "@/lib/profile";
@@ -577,7 +578,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
       if (previous && previous.url !== preparedPreview.current?.url && previous.url !== sourceCache.current?.url) releasePhotoPreview(previous.url);
     };
     try {
-      if (file.size && file.size <= MAX_PROFILE_PHOTO_BYTES) file = await normalizePhotoFileType(file);
+      if (file.size && file.size <= MAX_PROFILE_PHOTO_BYTES) file = await readSelectedPhoto(file);
       if (request.signal.aborted) return;
       if (!ALLOWED_PROFILE_PHOTO_TYPES.has(file.type) || file.size === 0 || file.size > MAX_PROFILE_PHOTO_BYTES) {
         const error = file.size > MAX_PROFILE_PHOTO_BYTES ? s.photoTooLarge : s.photoInvalidType;
@@ -784,7 +785,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
       return true;
     } catch (error) {
       void photoState.refresh();
-      setPhotoError(error instanceof Error && error.message === "stale" ? s.crop.stale : error instanceof Error && error.message === "network" ? s.photoSaveNetwork : error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : s.photoUploadFailed);
+      setPhotoError(error instanceof Error && error.message === "stale" ? s.crop.stale : error instanceof Error && error.message === "network" ? s.photoSaveNetwork : error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : error instanceof Error && error.message === "invalid_photo" ? s.photoPrepareFailed : s.photoUploadFailed);
       return false;
     }
   }
@@ -886,7 +887,7 @@ export default function ProfileForm({ requestedVenueSlug, requestedEditMode, req
       if (!created) {
         setSaving(false);
         if (isBioLengthError(error)) return rejectBio();
-        return setMessage(error instanceof Error && error.message === "network" ? s.photoSaveNetwork : error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : s.photoUploadFailed);
+        return setMessage(error instanceof Error && error.message === "network" ? s.photoSaveNetwork : error instanceof Error && error.message === "busy" ? s.photoBusy : error instanceof Error && error.message === "unsupported_heic" ? s.photoHeicUnsupported : error instanceof Error && error.message === "heic_too_large" ? s.photoHeicTooLarge : error instanceof Error && error.message === "crop_too_large" ? s.photoCropTooLarge : error instanceof Error && error.message === "rejected" ? s.photoRejected : error instanceof Error && error.message === "review" ? s.photoReviewFailed : error instanceof Error && error.message === "invalid_photo" ? s.photoPrepareFailed : s.photoUploadFailed);
       }
     }
 
