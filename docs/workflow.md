@@ -702,7 +702,12 @@ Node assertions and does not need Supabase credentials or a running app.
 is included in `test:logic`. `test:like-concurrency` requires an **empty disposable
 PostgreSQL 17 database** on loopback, with `LIKE_TEST_DATABASE_URL` (default
 `postgres://postgres:test@127.0.0.1:55431/like_test`). It refuses remote hosts,
-other major versions and an existing application schema. The required
+other major versions and an existing application schema. The URL names the
+loopback address, the port, the user and the database, and nothing else: a URL
+with a parameter is refused before any connection, because the driver lets
+`?host=` replace the address (`scripts/test-replayed-database-guard.mjs`). The
+server must hold no other database: the lock order cases (#674) replay every
+migration in a scratch database they create on it and remove afterwards. The required
 lint/logic/build CI job provides a fresh `postgres:17` service and executes it.
 It creates a minimal Supabase/Auth substrate, installs real existing function
 bodies and the discovery/like migrations, then uses separate connections and
