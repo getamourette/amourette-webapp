@@ -99,6 +99,66 @@ for (const [path, expected] of [
   assert.ok(covers(plan, smoke), `${path} retains the common journey`);
   assert.ok(covers(plan, expected), `${path} covers ${expected}`);
 }
+// #424: the landing route group runs its own journeys. Before, a change to the
+// landing selected only the API validation suite, which never opens the page.
+// Exact lists: the selection gains the landing specs and nothing else.
+{
+  const landingJourney = 'tests/onboarding/landing.spec.ts';
+  const landingSpecs = [landingJourney, 'tests/onboarding/landing-instagram.spec.ts'];
+  const apiValidation = 'tests/validation/api.spec.ts';
+  const targeted = (...suites) => ({ mode: 'targeted', checks: true, suites: [overflowSweep, smoke, ...suites].sort() });
+  for (const spec of landingSpecs) assert.ok(existsSync(spec), `${spec} no longer exists: update the landing selection`);
+  const landingFiles = readdirSync('app/(landing)', { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile()).map(entry => `${entry.parentPath}/${entry.name}`.replaceAll('\\', '/'));
+  for (const file of ['page.tsx', 'layout.tsx', 'LandingPage.tsx', 'landing.module.css']) {
+    assert.ok(landingFiles.includes(`app/(landing)/${file}`), `app/(landing)/${file} is read`);
+  }
+  for (const path of [...landingFiles, 'app/(landing)/NewSection.tsx']) {
+    assert.deepEqual(selectPlan([path]), targeted(...landingSpecs, apiValidation), path);
+  }
+  // The form uses the waitlist re-export and its subscription implementation.
+  for (const path of ['lib/waitlist.ts', 'lib/email-subscriptions.ts']) {
+    assert.deepEqual(selectPlan([path]), targeted(landingJourney, apiValidation), path);
+  }
+  // Unrelated email changes keep their existing coverage.
+  for (const path of ['app/api/email/subscribe/route.ts', 'app/api/unsubscribe/route.ts', 'app/email-preferences/page.tsx', 'app/unsubscribe/page.tsx',
+    'lib/resend-webhook.ts', 'lib/email-transport-policy.ts', 'lib/server/email-delivery.ts', 'lib/server/email-links.ts', 'lib/email-preference-strings.ts']) {
+    const plan = selectPlan([path]);
+    assert.equal(plan.mode, 'targeted', path);
+    assert.ok(plan.checks, path);
+    for (const suite of [apiValidation, smoke, overflowSweep]) assert.ok(covers(plan, suite), path);
+    for (const spec of landingSpecs) assert.ok(!covers(plan, spec), path);
+  }
+  // The landing journey replaces /api/launch/next with a canned answer, so it is
+  // no coverage for that endpoint: its selection stays the reservation one.
+  const nextNight = selectPlan(['app/api/launch/next/route.ts']);
+  assert.ok(covers(nextNight, 'tests/reservations/booking.spec.ts'));
+  for (const spec of landingSpecs) assert.ok(!covers(nextNight, spec), `/api/launch/next must not claim ${spec}`);
+  // Neighbouring selections are untouched.
+  for (const path of ['app/carte/route.ts', 'lib/street-card-redirect.ts']) {
+    assert.deepEqual(selectPlan([path]), targeted(landingJourney, 'tests/security/headers.spec.ts'), path);
+  }
+  assert.ok(!covers(selectPlan(['app/profile/ProfileEditor.tsx']), apiValidation));
+  assert.ok(!covers(selectPlan(['app/chat/[matchId]/page.tsx']), landingJourney));
+  // Combined changes: one union, each suite once, a directory absorbing its files.
+  const page = 'app/(landing)/page.tsx';
+  assert.deepEqual(selectPlan([page, 'app/(landing)/LandingPage.tsx', 'lib/waitlist.ts', 'app/(landing)/landing.module.css']), targeted(...landingSpecs, apiValidation));
+  assert.deepEqual(selectPlan([page, ...landingSpecs]), targeted(...landingSpecs, apiValidation));
+  assert.deepEqual(selectPlan([page, 'docs/roadmap.md']), targeted(...landingSpecs, apiValidation));
+  assert.deepEqual(selectPlan([page, 'app/api/email/subscribe/route.ts']), targeted(...landingSpecs, apiValidation));
+  assert.deepEqual(selectPlan([page, 'app/profile/ProfileEditor.tsx']),
+    { mode: 'targeted', checks: true, suites: [overflowSweep, 'tests/moderation', 'tests/onboarding', 'tests/profile', apiValidation] });
+  const combined = selectedSpecs(selectPlan([page, 'lib/waitlist.ts', 'lib/email-subscriptions.ts', 'app/profile/ProfileEditor.tsx']));
+  for (const spec of [...landingSpecs, smoke, apiValidation]) assert.equal(combined.filter(file => file === spec).length, 1, `${spec} runs exactly once`);
+  // Full-suite fallbacks, the forced full run and the exemptions are unchanged.
+  for (const other of ['lib/auth.ts', 'new-area/unknown.ts', 'app/layout.tsx', 'lib/landing-strings.ts']) {
+    assert.deepEqual(selectPlan([page, other]), { mode: 'full', checks: true, suites: [] }, other);
+  }
+  assert.deepEqual(selectPlan([page], new Set(), true), { mode: 'full', checks: true, suites: [] });
+  assert.deepEqual(selectPlan([page, 'lib/strings.ts'], new Set(['lib/strings.ts'])), targeted(...landingSpecs, apiValidation));
+  assert.deepEqual(selectPlan(['lib/strings.ts'], new Set(['lib/strings.ts'])), { mode: 'copy', checks: true, suites: [overflowSweep] });
+  assert.deepEqual(browserShards(selectPlan([page])), [1]);
+}
 // Every file of the guest's room runs the journeys that open it, wherever the
 // room's parts live: a part added later cannot escape them.
 const roomFiles = readdirSync('app/v', { recursive: true, withFileTypes: true })

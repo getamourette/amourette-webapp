@@ -19,6 +19,7 @@ const operations = ['tests/admin', 'tests/moderation', 'tests/security', 'tests/
   // Participant specs that end their journey in the console.
   'tests/profile/name-corrections-ui.spec.ts', 'tests/profile/text-corrections-ui.spec.ts', 'tests/profile/unified-profile-review-ui.spec.ts'];
 const legal = ['tests/onboarding/legal-pages.spec.ts', 'tests/onboarding/privacy-policy.spec.ts'];
+const landing = ['tests/onboarding/landing.spec.ts', 'tests/onboarding/landing-instagram.spec.ts'];
 const dictionaries = {
   'lib/strings.ts': 't',
   'lib/photo-strings.ts': 'photoStrings',
@@ -56,7 +57,10 @@ function suitesFor(path) {
     || /^lib\/(?:server\/launch-|launch-|booking|cancellation-strings\.|survey-strings\.|reservation-configuration\.)[^/]*$/.test(path)) return operations;
   if (path.startsWith('app/carte/') || path === 'lib/street-card-redirect.ts') return ['tests/onboarding/landing.spec.ts', 'tests/security/headers.spec.ts'];
   if (path.startsWith('app/legal/') || path.startsWith('app/privacy/') || path.startsWith('app/terms/') || path === 'components/LegalDocument.tsx') return legal;
-  if (path === 'app/page.tsx' || path.startsWith('app/(landing)/') || path === 'app/WaitlistForm.tsx' || path.startsWith('app/email-preferences/') || path.startsWith('app/unsubscribe/') || path.startsWith('app/api/email/') || path.startsWith('app/api/unsubscribe/') || ['lib/waitlist.ts', 'lib/email-subscriptions.ts', 'lib/resend-webhook.ts', 'lib/email-transport-policy.ts', 'lib/server/email-delivery.ts', 'lib/server/email-links.ts'].includes(path)) return ['tests/validation/api.spec.ts'];
+  // The form journey exercises both the waitlist re-export and its implementation.
+  if (path.startsWith('app/(landing)/')) return [...landing, 'tests/validation/api.spec.ts'];
+  if (path === 'lib/waitlist.ts' || path === 'lib/email-subscriptions.ts') return ['tests/onboarding/landing.spec.ts', 'tests/validation/api.spec.ts'];
+  if (path === 'app/page.tsx' || path === 'app/WaitlistForm.tsx' || path.startsWith('app/email-preferences/') || path.startsWith('app/unsubscribe/') || path.startsWith('app/api/email/') || path.startsWith('app/api/unsubscribe/') || ['lib/resend-webhook.ts', 'lib/email-transport-policy.ts', 'lib/server/email-delivery.ts', 'lib/server/email-links.ts'].includes(path)) return ['tests/validation/api.spec.ts'];
   // A changed spec runs itself, in any current or future suite folder. Shared
   // helpers and fixtures are not specs and still run everything.
   if (isSpec(path)) return [path];
