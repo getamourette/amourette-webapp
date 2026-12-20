@@ -1326,8 +1326,12 @@ replaces the up-to-date-branch requirement.
 - **Workflows that react to a merge** keep `on: push` with `branches: [main]`. The
   queue's temporary branches must never trigger a deployment.
 
-The queue settings, the exact activation command and the one-command rollback are
-in `docs/decisions/2026-11-23-merge-queue.md`. Every other long rerun (after a
+Why the queue was chosen and how it was first configured is recorded in
+`docs/decisions/2026-11-23-merge-queue.md`. The two commands kept there are
+examples documented on 2026-11-23, not a procedure: they predate the protections added on
+2026-11-27 (`Review trace` required, a pull request required, force pushes and
+deletion of `main` blocked) and carry none of them. This guide gives no command
+that changes the ruleset. Every other long rerun (after a
 failure, manual dispatch, suspected flaky test) still needs the founder's approval.
 
 Before delivery, `/ship` must inspect coverage, not only green check names. Wait

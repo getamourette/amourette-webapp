@@ -7,6 +7,17 @@ ready** on every green PR, in any order, without waiting; GitHub tests each one 
 the latest `main` and squash-merges it. Agents no longer update a branch because
 `main` moved.
 
+**Status of the two commands below (note added 2026-12-20).** The decision
+stands and the queue is in service. The activation and rollback commands are
+examples documented on 2026-11-23, kept for the record; nothing here attests
+that the rollback was ever run. Neither is to be run today: each replaces the
+whole rule list of the ruleset, and both predate the rules added on 2026-11-27
+(`2026-11-25-repository-scanning.md`, "Applied on 2026-11-27"): `Review trace`
+as a third required check, a required pull request, and the blocks on force
+pushes and on deletion of `main`. Compared with the ruleset read on 2026-12-20,
+both omit all four; the rollback also omits the queue, which was its purpose.
+This file gives no current command for changing the ruleset.
+
 This supersedes `2026-11-23-branch-update-preauthorized.md` (there is no routine
 branch update left to authorize). It replaces the 2026-10-21 pre-launch CI policy
 ("the full suite is a safety net, not a per-PR merge gate") for the queue only:
@@ -46,15 +57,18 @@ In CI, `.github/workflows/ci.yml` also runs on `merge_group`, and
 `scripts/ci-plan.mjs` treats that event like a manual run: full suite, no proof
 reuse.
 
-## Activation
+## Activation, as documented on 2026-11-23
 
-Applied by the founder's explicit decision, right after the pull request that adds
-the `merge_group` trigger is merged. Activating first would block every merge: the
-required checks would never be reported in the queue. Waiting long after it leaves
-the old up-to-date requirement in force while agents no longer update branches.
-After the command, read the ruleset back
-(`gh api repos/getamourette/amourette-webapp/rulesets/22532357`) and check that its
-name, target, conditions and bypass are unchanged.
+The queue was to be activated by the founder's explicit decision, right after the
+pull request that added the `merge_group` trigger was merged. Activating first
+would have blocked every merge: the required checks would never have been reported
+in the queue. Waiting long after would have left the old up-to-date requirement in
+force while agents no longer updated branches. The check planned after the change
+was to read the ruleset back and confirm that its name, target, conditions and
+bypass were unchanged.
+
+**Historical example, do not run:** this is the rule list of 2026-11-23, without
+the protections added on 2026-11-27.
 
 ```bash
 gh api -X PUT repos/getamourette/amourette-webapp/rulesets/22532357 --input - <<'JSON'
@@ -77,11 +91,15 @@ gh api -X PUT repos/getamourette/amourette-webapp/rulesets/22532357 --input - <<
 JSON
 ```
 
-## Rollback, one command
+## Rollback example, as documented on 2026-11-23
 
-Restores the ruleset rules exactly as they were before the queue (up-to-date
-branch required, no queue). Use it with an empty queue: what GitHub does with
-PRs still queued at that moment was not checked.
+This example was written to put the ruleset rules back exactly as they were
+before the queue (up-to-date branch required, no queue). It assumed an empty
+queue: what GitHub does with PRs still queued at that moment was not checked.
+Nothing records that it was run.
+
+**Historical example, do not run:** it lists only the two checks of 2026-11-23,
+so it would drop the protections added on 2026-11-27 along with the queue.
 
 ```bash
 gh api -X PUT repos/getamourette/amourette-webapp/rulesets/22532357 --input - <<'JSON'
@@ -96,8 +114,8 @@ gh api -X PUT repos/getamourette/amourette-webapp/rulesets/22532357 --input - <<
 JSON
 ```
 
-The `merge_group` trigger can stay in the workflow after a rollback: without the
-queue rule the event never fires.
+The `merge_group` trigger was meant to stay in the workflow after such a
+rollback: without the queue rule the event never fires.
 
 ## Consequences to keep in mind
 
@@ -106,7 +124,8 @@ queue rule the event never fires.
   (`2026-11-23-automatic-review-before-founder.md`), reads the pull request
   description and does not run in the queue. If it is made required one day, its
   workflow needs the `merge_group` trigger in the same change, or every queued PR
-  waits 60 minutes and is removed.
+  waits 60 minutes and is removed. (Note added 2026-12-20: it was made
+  required on 2026-11-27, and its workflow has the `merge_group` trigger.)
 - **Steps that read `github.event.pull_request.*` get empty values in the queue.**
   The migration classification (#449) therefore reads
   `github.event.merge_group.base_sha` and `head_sha` there: it classifies the

@@ -68,7 +68,8 @@ development project.
    prefixes are shared by two files each (the latest pair is
    `20261116000002_close_venue_listing` and `20261116000002_launch_unpaid_hold_cap`).
    The Supabase CLI keys history on that prefix and cannot push this
-   directory; migrations are applied one by one by name (step 2).
+   directory; for the initial build the migrations were applied one by one by
+   name (step 2). Since #434 the ledger applies them ("Migration ledger").
 
 Created by hand on development and **not** reproduced by migrations, so set
 explicitly in production: Auth settings, the seven Vault secrets, founder admin
@@ -76,19 +77,27 @@ rows, and the name of the night lifecycle job.
 
 ## Build the production project
 
+**Historical record of the initial build (2026-11-16), not a procedure to run
+again.** These steps are kept because the build log and the audit refer to
+them. Step 2 applied the migration files by hand, which no thread does on a
+hosted project since the ledger was activated on 2026-11-24 ("Keeping the two
+projects aligned", rule 2). They do not describe how to rebuild a lost project:
+no validated rebuild is documented ("Total loss of the hosted project" under
+"Daily backup and restore").
+
 1. **Create the project** (founder, dashboard): organization of the existing
    project, name `amourette-prod`, region `eu-west-3`, Free plan, generated
    database password kept in the founder's password manager. Report only the
    project ref.
-2. **Apply the migrations** in filename order, one history row per file, named
-   after the file without its numeric prefix, through the Supabase MCP or
-   Management API `apply_migration`. The platform assigns each history version
-   from the time of the call, so files sharing a prefix do not collide; wait
-   at least one second between two files, since that version has a one-second
-   resolution. Stop at the first error. Afterwards the history must hold one
-   row per file, in the same order as the directory. No SQL is run before
-   them and no dashboard object is created. The closed venue listing is part
-   of this replay: production starts with it applied.
+2. **The migrations were applied** in filename order, one history row per
+   file, named after the file without its numeric prefix, through the Supabase
+   MCP or Management API `apply_migration`. The platform assigned each history
+   version from the time of the call, so files sharing a prefix did not
+   collide; at least one second separated two files, since that version has a
+   one-second resolution. The run was to stop at the first error and leave one
+   history row per file, in the same order as the directory. No SQL was run
+   before them and no dashboard object was created. The closed venue listing
+   was part of this replay: production started with it applied.
 3. **Compare catalogs.**
    `node scripts/schema-fingerprint.mjs dump <ref> <file>` for both projects,
    then `diff`. The only differences allowed are those listed in finding 5,
@@ -325,8 +334,8 @@ migrations that created them are in git.
 ledger run (every merge runs one on both databases) more than 30 days after it
 was saved. It is in the same database, so an erasure request is applied to it
 like to the live tables, and the privacy policy's sentence on backups covers
-it. It protects against a wrong removal, not against losing the project: that
-is the daily backup below (#523).
+it. It protects against a wrong removal, not against losing the project. The
+daily backup below (#523) is a separate mechanism with its own restore.
 
 **Restore** (a founder decision, through a pull request like any schema
 change; within 30 days of the removal):
@@ -419,8 +428,17 @@ without being printed; generate a new pair.
 remains in the backups for up to 30 days; the privacy policy says so and names
 GitHub among the providers.
 
-**Restore.** Needs the PostgreSQL 17 client (17.6 or later), `age`, Node and a
-checkout of `main`.
+**Restore of the daily dump into a new disposable local stack.** This is the
+only target this document prescribes for the daily dump; restoring a removal
+copy (#510) is the separate procedure above. It serves a mistake (a deleted
+report, a lost sanction). The target is a local stack started for this restore
+and discarded after it, never one holding anything to keep. Needs the
+PostgreSQL 17 client (17.6 or later), `age`, Node and a checkout of `main`.
+
+Step 2 takes the migrations from the commit that added the backup's last
+migration. That commit may predate the restore tool, `scripts/database-backup.mjs`,
+introduced on 2026-11-25 (#547). The rehearsal below used one commit for
+both and did not test a restore across commits.
 
 1. Download the file of the chosen day from the private repository: Actions →
    "Back up production" → the run → artifact, or
@@ -430,38 +448,71 @@ checkout of `main`.
    printed in the backup run's summary ("backed up N table(s) through
    `<file>`"). Use a checkout of the commit that added that file
    (`git log --diff-filter=A -1 --format=%H -- supabase/migrations/<file>`):
-   its directory ends with that file. For a mistake (a deleted report, a lost
-   sanction), restore into a disposable local stack: `supabase start`, the
+   its directory ends with that file. Start a new stack: `supabase start`, the
    three `alter default privileges` lines of `deploy.yml`, then
    `MIGRATION_TARGET=local MIGRATION_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres node scripts/apply-migrations.mjs apply`
-   from that checkout. After the loss of the project, create the new EU project
-   and build it as in this document (the production ref in
-   `scripts/migration-ledger.mjs` changes with it) from that same commit.
+   from that checkout.
 3. Restore:
-   `BACKUP_TARGET=local BACKUP_DATABASE_URL=<target> BACKUP_IDENTITY_FILE=amourette-backup.key node scripts/database-backup.mjs restore production-<date>.sql.age`
-   (`BACKUP_TARGET=production` with the new project's session pooler URL after
-   a loss). The restore runs in one transaction: it refuses a database at
-   another migration than the backup, and one holding a row in any restored
-   table except those the migrations seed (`SEEDED_TABLES`: demo venues and
-   consent wordings), so a database in use is never overwritten; then it
-   empties the seeded rows, loads with triggers off, and rolls everything back
-   on any error. A wrong key or a damaged file restores nothing.
-4. Apply the later migrations: from `main`, the ledger applies the files after
-   the backup's one (a removal among them saves its tables first, #510). After
-   a loss, the next release does it.
+   `BACKUP_TARGET=local BACKUP_DATABASE_URL=<target> BACKUP_IDENTITY_FILE=amourette-backup.key node scripts/database-backup.mjs restore production-<date>.sql.age`.
+   The restore runs in one transaction. It refuses a database whose last
+   ledger file name differs from the backup's, and one holding a row in any
+   restored table except the six that the migrations seed (`SEEDED_TABLES`).
+   Those six are not checked: once the checks pass, every restored table is
+   emptied and reloaded with triggers off, whatever its rows were. The
+   file-name check compares one name and does not validate the schema. Any
+   error rolls the whole restore back, and a wrong key or a damaged file
+   restores nothing.
+4. Later migrations: on the local stack, from `main`, the ledger applies the
+   files after the backup's one (a removal among them saves its tables first,
+   #510). The rehearsal does not cover this step.
 5. From a local restore, putting rows back into production is a founder
    decision taken case by case, never through a migration file (the repository
-   is public) and never with this command, which refuses a database holding
-   rows.
+   is public) and never with this command.
 
-The workflow's rehearsal (on every pull request that touches it) executes this
-procedure for real on a disposable Supabase stack: a backup refused without a
-key, with a private key pasted as public, with an unreachable database, or
-when `pg_dump` fails midway (the partial file is removed); an encrypted backup
-holding no readable row; then, on a fresh stack built from the migrations, a
-wrong key, a damaged file, a database at another migration and a database
-holding a do-not-send row (no account) refused with nothing changed, the
-restore compared table by table with the source, and a second restore refused.
+**Total loss of the hosted project: no validated rebuild, no hosted write
+from this guide.** No validated rebuild of a hosted project is documented
+here, and this guide authorizes no write to a hosted project for that purpose.
+An agent facing this case stops before running any command against a hosted
+project and reports. What the code and the record establish:
+
+- The initial build ("Build the production project") applied the files by
+  hand through the MCP or Management API, which no thread does any more
+  ("Keeping the two projects aligned", rule 2).
+- The ledger refuses to apply files to a hosted database whose ledger is
+  empty, the state of a new project. That refusal comes after a write: `apply`
+  and `baseline` both create the `migration_ledger` schema and its tables on
+  the target first. Trying either one is therefore not a harmless check.
+- `baseline` records file names as applied without executing them: it does
+  not create the application schema.
+- The restore compares the last file name in `migration_ledger.applied` with
+  the backup's and checks that the URL designates the production ref written
+  in `scripts/migration-ledger.mjs`. Neither check validates the schema.
+- Photo files and Vault secrets are not in the dump ("What is not in it").
+
+The local instructions above are unchanged. Nothing here guarantees that a
+backup is available or complete, or that a key still decrypts it.
+
+**Scope of the rehearsal.** The [2026-11-27 rehearsal](https://github.com/getamourette/amourette-webapp/actions/runs/45994411612/job/140490069063)
+passed with synthetic rows and a throwaway key. Both disposable local stacks
+used the migrations from commit `7b0153e`.
+
+- Backup failed without a key, with a private key supplied as the recipient,
+  with an unreachable database and when `pg_dump` lacked read access. No
+  partial file remained. The successful dump had the `age` header and none
+  of the four markers checked for in clear text.
+- Restore failed with the wrong key, a file missing its last 64 bytes, a
+  different last migration name and a target with a do-not-send address.
+  The address survived the refusal. After the test removed its fixtures,
+  row counts and fingerprints of the backed-up tables matched their initial
+  values on the fresh target.
+- After a successful restore, row counts and fingerprints matched the source
+  for every backed-up table. A second restore was refused and those values
+  stayed the same. The comparison detected a deliberate deletion.
+
+This run did not download a real backup, use a real key, apply later migrations
+(step 4), put rows back into production or use a hosted target. Its results
+do not cover migrations added since that commit. The rehearsal runs manually
+or on pull requests matching the four paths in `backup.yml`.
 
 ### Migrate and deploy workflow (#434)
 
@@ -616,8 +667,10 @@ application deployed must contain `venue_by_slug` (it has since #391); the
 rehearsal cleanup is verified; no real registration exists on development (if
 one does, decide its treatment explicitly rather than deleting it).
 
-1. Apply to production any migration merged since the build (step 2 above) and
-   rerun the catalog comparison.
+1. Production held every migration merged since the build and the catalog
+   comparison had been rerun (build log, 2026-11-19). Files were still applied
+   by hand then, the last one on 2026-11-23; since the ledger was activated on
+   2026-11-24, only the migrate and deploy workflow applies migrations.
 2. Confirm the anonymous sign-in limit on production is 300 per hour per IP
    address (Authentication > Rate Limits, or `rate_limit_anonymous_users` in
    the Management API auth configuration; set on 2026-11-19), read the value
