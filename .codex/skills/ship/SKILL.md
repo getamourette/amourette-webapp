@@ -114,7 +114,7 @@ before writing the description. In short:
    `Closes #N`. Inspect the whole-PR scope and Actions summaries.
    Every push runs the scoped browser coverage, draft or not; a new push cancels
    the previous run of the same PR. Docs/copy-only scopes retain their documented
-   exemptions. Wait for the two required checks on the current head/base with
+   exemptions. Wait for the two required CI checks on the current head/base with
    `npm run pr:wait -- <N>`, not for the non-blocking WebKit job (read its result
    afterwards); if it fails (conflict, no run, time limit), stop and diagnose. Once
    they are green and any preview review is complete, run "The review" below,
@@ -123,7 +123,12 @@ before writing the description. In short:
    `node scripts/review-lane.mjs <N> --as-ready`: they judge the draft as if it
    were Ready, so the founder is never notified of a pull request the check then
    refuses. Fix what it names. Only when it passes, run `gh pr ready`; it does not
-   start another CI run. Confirm fresh scoped execution, or a verified reuse
+   start another CI run. It does start a new `Review trace` run, the third
+   required check: run `npm run pr:wait -- <N>` again and wait for its
+   `All 3 required checks passed` line, which needs a trace run started after the
+   promotion. Run it once more after any later edit of the description. Until
+   that line, never tell the founder the PR can be merged: `Review trace not
+   confirmed` is neither a pass nor a refusal, report it as it is. Confirm fresh scoped execution, or a verified reuse
    link whose `CI evidence v1` covers the scope (a reused summary means tests were
    **not executed again**). A test listed as flaky (passed on retry) does not block;
    capture it on the board. On a real failure follow the PR failure policy in
@@ -159,7 +164,7 @@ Every pull request is reviewed before the founder reads it (`AGENTS.md`,
 "Automatic review"; detail in `docs/workflow.md`, "Automatic review"). This step
 is the same whatever started the session and whichever provider runs it.
 
-1. **Request the hosted reviewer**, once the required checks are green and while
+1. **Request the hosted reviewer**, once the two required CI checks are green and while
    the pull request is still a draft: `gh pr comment <N> --body "@codex review"`.
    Note the time.
 2. **Wait, with a limit.** Check every minute or two for a review from

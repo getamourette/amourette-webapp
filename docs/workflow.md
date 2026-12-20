@@ -509,7 +509,7 @@ Still unknown, so never relied on: what it does when its quota is exhausted (use
 report a usage-limit comment, and also complete silence) and whether it reviews
 again on each push. The time limit below makes both harmless.
 
-**Request and time limit.** When the required checks are green on the head commit
+**Request and time limit.** When the two CI checks are green on the head commit
 and the pull request is still a draft, comment `@codex review` once. The hosted
 review will not come when the reviewer answers with a usage-limit or setup
 message, or when 15 minutes pass after the request without a review from
@@ -875,9 +875,10 @@ last operation without publishing account IDs or session data; the failure and
 
 The GitHub workflow runs on PR creation, new commits, reopening and manual
 dispatch, with the same coverage for draft and ready PRs. A new push cancels the
-previous run of the same PR; runs of different PRs never wait for each other. It does not repeat after merge. The required
+previous run of the same PR; runs of different PRs never wait for each other. It does not repeat after merge. Its required
 checks remain **Lint, logic and build** and **Playwright Chromium mobile**; neither
-branch protections nor check names change. Both report selector failures rather
+branch protections nor check names change. The third required check, `Review trace`,
+comes from its own workflow ("Automatic review"). Both report selector failures rather
 than silently succeeding. Browser execution is a separate job; its required gate
 fails if execution is unsuccessful or canceled. In CI, Playwright retries a failing
 test once (locally: no retry). A test that passes only on retry keeps the run green
@@ -1135,7 +1136,7 @@ nightly run.
   blocks a merge or breaks verified reuse. Making it required is a separate founder
   decision once it is stably green.
 - **Do not wait for it before Ready.** Mark a pull request Ready on the two
-  required checks of its latest commit; read the WebKit result afterwards and
+  required CI checks of its latest commit; read the WebKit result afterwards and
   answer it as below. It starts only once both required checks and `CI evidence`
   are done (#531): the organization runs at most 20 jobs at once (GitHub Free),
   and WebKit shards that start alongside a required job push it behind them in the
@@ -1239,7 +1240,7 @@ after the deadline. Preview inspection and accurate reporting still apply.
 | Event / stage | Behavior |
 |---|---|
 | PR opened or updated, draft or ready | Scoped lint/logic/build and required scoped browser coverage; common journey plus affected suites, full on transversal/unknown changes. Cancels the previous run of the same PR |
-| Draft marked Ready, or converted back | No new run: the checks of the current head already carry the coverage |
+| Draft marked Ready, or converted back | No new `ci.yml` run: the CI checks of the current head already carry the coverage. `Review trace` reruns in seconds; after a promotion, wait for that run with `npm run pr:wait -- <N>` ("Waiting for CI") |
 | PR added to the merge queue | Fresh lint/logic/build and **full** E2E on the queue's own commit (the PR squashed on the latest `main`). Never reuses a proof. Green merges it; a failure removes it from the queue and leaves `main` untouched |
 | Manual dispatch on the branch | Always fresh lint/logic/build and **full** E2E. Only on explicit founder request; not a `/ship` step |
 | Nightly schedule on `main` (05:00 UTC) | Fresh lint/logic/build and **full** E2E; a failure becomes a board card, it does not block open PRs |
@@ -1302,8 +1303,8 @@ queue, which reruns the full suite on the latest `main` before every merge.
 **Merge queue (2026-11-23).** `main` is merged through GitHub's merge queue, which
 replaces the up-to-date-branch requirement.
 
-- **Founder:** on a PR whose two required checks are green, click **Merge when
-  ready**. Do it on as many PRs as are ready, in any order, without waiting.
+- **Founder:** on a Ready PR whose three required checks are green (the two CI
+  checks and `Review trace`), click **Merge when ready**. Do it on as many PRs as are ready, in any order, without waiting.
 - **GitHub:** for each queued PR it builds a temporary branch
   (`gh-readonly-queue/main/...`) holding the PR squashed on top of the latest `main`
   and of the PRs queued before it, and runs this workflow on it (`merge_group`
@@ -1331,11 +1332,12 @@ in `docs/decisions/2026-11-23-merge-queue.md`. Every other long rerun (after a
 failure, manual dispatch, suspected flaky test) still needs the founder's approval.
 
 Before delivery, `/ship` must inspect coverage, not only green check names. Wait
-for both required checks on the final head (not for the rest of the run: the
+for both required CI checks on the final head (not for the rest of the run: the
 non-blocking WebKit job is read afterwards), verify the executed scope and exact
 head/base, then mark Ready. If any validation is missing, leave/revert to draft
 and keep the board `In progress`. Docs/copy-only PRs retain their documented
-exemptions. Runs before 2026-11-19 may show a draft skip; it never authorizes delivery.
+exemptions. After the promotion, run `npm run pr:wait -- <N>` again before saying
+the PR can be merged ("Waiting for CI"). Runs before 2026-11-19 may show a draft skip; it never authorizes delivery.
 
 Deterministic tests cover scope unions, Git ancestry/tree differences, proof
 provenance, missing/failed coverage, changed base/code/config/dependencies,
@@ -1389,8 +1391,42 @@ hand-written `until ... sleep` loop. In order, it checks that:
 2. **A CI run started on the head commit.** None after 5 minutes: it fails. Never
    wait on a run you have not seen start. GitHub can take three and a half minutes
    to create the run after a push (measured on #532).
-3. **Both required checks passed on that commit.** It waits for nothing else:
-   mark Ready on them and read the non-blocking jobs (WebKit) afterwards.
+3. **Both required CI checks passed on that commit** (`Lint, logic and build`,
+   `Playwright Chromium mobile`). It never waits for the non-blocking jobs
+   (WebKit): read them afterwards.
+4. **On a Ready PR, a fresh `Review trace`**, the third required check: a run
+   attached to this PR that started after its last promotion or description
+   edit. A run with a confirmed start can use the full time limit. A pending
+   run without a start time blocks a verdict for at most the start window
+   (5 minutes by default).
+
+The last line says what was established, and only the second is a merge verdict:
+
+| Last line | Exit | Meaning |
+|---|---|---|
+| `CI checks passed` | 0 | Draft. The signal to request the review. `Review trace` only reports on a draft: its state is named, never counted |
+| `All 3 required checks passed` | 0 | Ready, both CI checks green and a fresh green trace. The only line that allows telling the founder the PR can be merged |
+| `Required check failed` | 1 | A required check failed or was cancelled. A cancellation alone says nothing about the card |
+| `Review trace not confirmed` | 1 | No fresh trace, conflicting results or a pending run without a start time. Report the review as unconfirmed |
+
+So the command runs twice in a delivery: after the push, on the draft, then again
+after `gh pr ready`, and once more after any later edit of the description.
+
+**Why a fresh run.** `Review trace` reruns on every push, edit, promotion and
+return to draft, each run reads the PR live, and several can coexist on one
+commit. A run that started before the last change judged an earlier card or the
+draft: its success proves no review (a draft always passes) and its failure may
+already be fixed. So an earlier run never decides, in either direction, and
+neither does the highest id, a run of the same second, an undated run or a run
+attached to another PR on the same commit. The script reads the dates from
+GitHub (the PR's creation, last `ReadyForReviewEvent` and `lastEditedAt`, and
+each run's `started_at`) in the requests it already made: no extra polling.
+
+Limits of that proof: it covers what reruns the check, not a review or comment
+added or deleted later ("Automatic review"); a run that starts in the very
+second of the change stays unconfirmed; and the script reports what it read,
+while the merge queue decides on its own reading. It does not watch the hosted
+reviewer: that wait has its own limit ("Automatic review").
 
 Every wait has a limit (40 minutes by default, `--timeout <minutes>`). When the
 script fails or the limit is reached, stop, diagnose and report what you found. CI changes must
