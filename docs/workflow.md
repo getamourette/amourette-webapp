@@ -1092,7 +1092,9 @@ needed. Read the scope summary before treating green checks as browser coverage.
 | Rest of the founder console (`app/admin`, `app/api/admin`, the dashboard, night-creation, venue and night-report helpers) and launch reservations (`app/api/launch`, `app/events`, `app/reservations`, `app/preview`, booking components, booking and launch helpers) | Lint, logic, build; admin, moderation, security, reservation and reservation API suites, plus the room identity spec and the three profile specs that end in the console |
 | Venue UI (`app/v`, the room parts in `_room/` included) and empty-room states | Lint, logic, build; onboarding, profile, moderation, chat and room suites, plus the console spec that removes a guest from the room |
 | Legal, terms and privacy pages | Lint, logic, build; legal and privacy page specs (reservation terms and `lib/booking-privacy.ts` add the reservation row) |
-| Landing/email UI and email endpoints/helpers | Lint, logic, build; API validation suite |
+| Landing route group (`app/(landing)/`) | Lint, logic, build, API validation and both landing specs (including the Instagram link) |
+| Landing form (`lib/waitlist.ts` and `lib/email-subscriptions.ts`) | Lint, logic, build, API validation and `tests/onboarding/landing.spec.ts` |
+| Other email UI, endpoints and helpers | Lint, logic, build and the API validation suite |
 | A browser spec in any `tests/<area>/` folder, including a new one | Lint, logic, build; changed specs plus the common journey, then each changed spec 10 more times without retry |
 | A logic test `scripts/test-*` | Lint, logic, build; common journey only (no browser spec executes it) |
 | Auth, presence/lifecycle helpers, SQL, dependencies, shared layout/styles/UI, test helpers, CI/tooling or any unmapped path | Lint, logic, build and the full E2E suite |
