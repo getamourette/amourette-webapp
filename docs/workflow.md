@@ -1670,26 +1670,25 @@ question never just evaporates — it becomes a task or a decision.
 
 ---
 
-## Merging: self-merge, with two exceptions
+## Merging: self-merge, with one exception
 
-We are in the dev phase with zero real users, so **you may self-merge your own PR once
-it is marked Ready for review** — review is encouraged but non-blocking, and neither
-founder is ever stuck waiting across the timezone gap. A draft PR is never mergeable.
+A founder may queue their own Ready PR once the required checks pass, the
+automatic review process is complete and the founder has read the material
+required by the review lane. The founder clicks **Merge when ready**. Agents
+never queue a PR. Drafts must stay out of the queue.
 
-**Two kinds of PR are the exception and need the other founder's eyes before merge,
-even at zero users:**
+**A PR touching a product invariant also needs the other founder's review
+before merge.** This includes discreet double opt-in, the ban on open DMs,
+women's safety and the handling of personal data and row-level security.
+See the decision filter in `AGENTS.md` for the full list of invariants.
 
-1. **Schema / migration changes.** A bad migration on the single shared DB is expensive
-   to unwind and affects the other founder immediately.
-2. **Anything touching a product invariant** — discreet double opt-in, no open DM,
-   women-first safety, or PII/RLS handling. These are the red lines the whole trust
-   model rests on; a regression here is not worth the speed.
+**A migration or schema change alone does not require the other founder's
+review.** It stays in the sensitive lane. A migration touching an invariant
+still requires both founders to read it. See
+`docs/decisions/2026-12-20-migration-review.md`.
 
-For those two, wait for review. For everything else, ship and merge.
-
-Today the founder merges alone, and the review lane on the card tells him how much
-reading a pull request needs: a fast-lane pull request is merged from the card and
-its proof, a sensitive-lane one after reading the change ("Review lanes" above).
+The card states the review lane. For a fast-lane PR, read the card and its
+proof. For a sensitive-lane PR, also read the diff (see "Review lanes" above).
 
 **Start-of-session ritual:** before opening new work, clear the other founder's PRs
 marked Ready for review. Draft PRs remain visible as WIP for optional testing and
