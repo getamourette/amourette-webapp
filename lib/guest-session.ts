@@ -6,7 +6,8 @@ import type { AuthError, Session, User } from "@supabase/supabase-js";
 // A guest has no login: the session stored in this browser is the only key to
 // her profile, matches and chats. Supabase drops an expired session only when
 // the server refuses its refresh token; on a network failure or a 5xx it keeps
-// the session and reports a retryable error. So:
+// the session and reports a retryable error. A guest's rate-limited refresh
+// (429) is reported the same way by `lib/auth-fetch.ts` (#675). So:
 //   - a retryable refresh failure keeps the session and waits for the network
 //     ("reconnecting"), never signing in again;
 //   - a refused refresh, or a session that disappeared after this browser

@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Session } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { createPasswordRecoveryEventGate } from "@/lib/admin-password-recovery";
-import { withAuthRequestTimeout } from "@/lib/auth-request-timeout";
+import { createAuthTransport } from "@/lib/auth-fetch";
 
 // A database request on a bar's Wi-Fi can hang without failing. Every PostgREST
 // read and RPC gives up after this long, so the screen that waits on it can
@@ -10,12 +10,17 @@ import { withAuthRequestTimeout } from "@/lib/auth-request-timeout";
 // transport: photo uploads may legitimately take longer.
 export const DATABASE_REQUEST_TIMEOUT_MS = 15_000;
 
+// Auth requests and the stored session go through one transport: it keeps a
+// guest's identity through a rate-limited refresh and a wrong phone clock (#675).
+const authTransport = createAuthTransport(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+
 export const supabase = createClient<Database>(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
   {
     db: { timeout: DATABASE_REQUEST_TIMEOUT_MS },
-    global: { fetch: withAuthRequestTimeout(process.env.NEXT_PUBLIC_SUPABASE_URL!) },
+    auth: { storage: authTransport.storage },
+    global: { fetch: authTransport.fetch },
   }
 );
 
