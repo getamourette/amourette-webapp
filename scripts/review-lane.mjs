@@ -23,6 +23,9 @@ const rules = [
   [/^app\/api\/|^lib\/server\//, 'server code'],
   [/^app\/(?:events|reservations|reservation-terms|preview)\/|^components\/(?:booking\/|ReservationQr\.tsx$)|^emails\/Reservation|^lib\/(?:launch-|booking|free-cancellation|cancellation-|reservation-configuration)[^/]*$/, 'reservations and payments'],
   [/^docs\/(?:launch-reservation-policy|production-cutover)\.md$|^lib\/(?:legal-content|privacy-policy)\.ts$/, 'legal or production policy'],
+  // A Route Handler anywhere under app/ (route.js, .jsx, .ts, .tsx) runs on the server like
+  // app/api. Last, so a handler inside an area listed above keeps that area's reason.
+  [/^app\/(?:.+\/)?route\.(?:js|jsx|ts|tsx)$/s, 'server code'],
 ];
 
 // Paths a fast change may touch once no rule above matched. Anything else, such as
