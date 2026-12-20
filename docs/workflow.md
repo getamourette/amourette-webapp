@@ -577,7 +577,7 @@ whole pull request there, and the reason is written in brackets:
 | CI or database tooling | `scripts/` except the `scripts/test-*` logic tests |
 | dependencies or configuration | every root file but `README.md` (`package.json`, `proxy.ts`, `next.config.ts`, …) |
 | auth or session | `lib/auth.ts`, `lib/supabase.ts`, `lib/guest-session.ts`, `lib/venue-session.ts`, `lib/admin-password-recovery.ts`, `lib/security-headers.ts` |
-| server code | `app/api/`, `lib/server/` |
+| server code | `app/api/`, `lib/server/`, every Route Handler under `app/` (a `route.js`, `route.jsx`, `route.ts` or `route.tsx` file, such as `app/carte/route.ts` and `app/reserver/route.ts`) |
 | reservations and payments | `app/events/`, `app/reservations/`, `app/reservation-terms/`, `app/preview/`, `components/booking/`, `components/ReservationQr.tsx`, `emails/Reservation*`, `lib/launch-*`, `lib/booking*`, `lib/free-cancellation.ts`, `lib/cancellation-*`, `lib/reservation-configuration.ts` |
 | legal or production policy | `docs/launch-reservation-policy.md`, `docs/production-cutover.md`, `lib/legal-content.ts`, `lib/privacy-policy.ts` |
 | test removed | a deleted `tests/**/*.spec.ts` or `scripts/test-*` file, or one renamed out of the suite |
