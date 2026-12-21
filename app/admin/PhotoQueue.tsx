@@ -29,7 +29,7 @@ export function PhotoQueue({ reportOnly = false, reportProfileId, reportNightLab
   const load = useCallback(async () => {
     const request = ++sequence.current;
     setLoading(true);
-    const result = await photos.rpc('admin_photo_framing', { p_night: night || undefined }).returns<PhotoQueueRow[]>();
+    const result = await photos.rpc('admin_photo_framing', { p_night: night || undefined }).overrideTypes<PhotoQueueRow[], { merge: false }>();
     if (request !== sequence.current) return;
     setLoading(false);
     if (result.error) { setError('Could not load photo reviews.'); return; }
@@ -41,7 +41,7 @@ export function PhotoQueue({ reportOnly = false, reportProfileId, reportNightLab
   useEffect(() => {
     if (!reportProfileId) return;
     let active = true;
-    void photos.rpc('admin_photo_framing', { p_profile: reportProfileId }).returns<PhotoQueueRow[]>().then(result => {
+    void photos.rpc('admin_photo_framing', { p_profile: reportProfileId }).overrideTypes<PhotoQueueRow[], { merge: false }>().then(result => {
       if (!active) return;
       if (result.error) { setError('Could not load photo reviews.'); return; }
       setSelected(result.data[0] ?? null);
@@ -73,7 +73,7 @@ export function PhotoQueue({ reportOnly = false, reportProfileId, reportNightLab
     if (result.error) {
       setMessage(result.error.code === 'PT409' ? 'This review changed while you were looking. The latest photos are now shown; review them again.' : 'Could not save this decision. Please try again.');
     } else setMessage('Photo decision saved. Any report remains open until handled separately.');
-    const latest = await photos.rpc('admin_photo_framing', { p_profile: selected.profile_id, p_night: night || undefined }).returns<PhotoQueueRow[]>();
+    const latest = await photos.rpc('admin_photo_framing', { p_profile: selected.profile_id, p_night: night || undefined }).overrideTypes<PhotoQueueRow[], { merge: false }>();
     setSelected(latest.data?.[0] ?? null);
     setWorking(false); invalidatePhotos(); if (!reportOnly) void load();
   }
