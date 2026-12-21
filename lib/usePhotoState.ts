@@ -12,7 +12,7 @@ export function usePhotoState(userId: string | null) {
   const refresh = useCallback(async () => {
     const request = ++sequence.current;
     if (!userId) return;
-    const result = await photos.from('photo_state').select('profile_id, displayed_id, pending_id, correction_required, reason, last_action, last_reason, revision, updated_at').eq('profile_id', userId).maybeSingle().returns<PhotoState>();
+    const result = await photos.from('photo_state').select('profile_id, displayed_id, pending_id, correction_required, reason, last_action, last_reason, revision, updated_at').eq('profile_id', userId).maybeSingle().overrideTypes<PhotoState, { merge: false }>();
     if (request !== sequence.current) return;
     if (result.error) {
       if (result.status === 0 || result.status === 408 || result.status === 429 || result.status >= 500) requestPhotoRetry();
@@ -24,7 +24,7 @@ export function usePhotoState(userId: string | null) {
     // metadata still referenced by this authorized state while refreshing it.
     setState(result.data);
     setVersions(previous => previous.filter(version => version.profile_id === userId && ids.includes(version.id)));
-    const files = ids.length ? await photos.from('photo_versions').select('id, profile_id, path, status, created_at, round_crop, round_path, round_source_crop').in('id', ids).returns<PhotoVersion[]>() : { data: [], error: null };
+    const files = ids.length ? await photos.from('photo_versions').select('id, profile_id, path, status, created_at, round_crop, round_path, round_source_crop').in('id', ids).overrideTypes<PhotoVersion[], { merge: false }>() : { data: [], error: null };
     if (request !== sequence.current) return;
     if (files.error && (files.status === 0 || files.status === 408 || files.status === 429 || files.status >= 500)) requestPhotoRetry();
     setError(Boolean(files.error));

@@ -113,7 +113,7 @@ export function ModerationQueue() {
           moderation_case:moderation_cases!reports_case_id_fkey ( id, status, action_expires_at ),
           venue_night:venue_nights!reports_venue_night_id_fkey ( id, waiting_opens_at, venue:venues ( id, name, slug ) )
           `).order("id", { ascending: true }).limit(MODERATION_PAGE_SIZE).abortSignal(requestSignal);
-          return (after ? query.gt("id", after) : query).returns<ReportRow[]>();
+          return (after ? query.gt("id", after) : query).overrideTypes<ReportRow[], { merge: false }>();
         }, row => row.id, signal),
         readModerationPages<QueueMeta>((after, requestSignal) => {
           const query = supabase.rpc("admin_moderation_queue")
