@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
@@ -70,7 +70,7 @@ export function VenueDetail({ venueId }: { venueId: string }) {
     // The edit trigger is mounted again after the form leaves the card.
     window.requestAnimationFrame(() => editButton.current?.focus());
   }
-  async function deleteVenue(event: FormEvent) {
+  async function deleteVenue(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (deletingRef.current || !venue || venue.is_test_venue || deleteName !== venue.name) return;
     deletingRef.current = true; setBusy(true); setDeleteError("");

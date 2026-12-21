@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import type { ReservationDetail } from "@/lib/launch-operations";
 import { isValidEmail, isValidText, normalizeEmail } from "@/lib/input-validation";
@@ -25,7 +25,7 @@ export function useReservationAction({ nightId, detail, refresh, onNightChanged,
     setAction(value); setNote(""); setEmail(detail?.email ?? ""); setProvider(detail?.refund?.provider_refund_id ?? "");
     setConfirmed(false); setActionError(""); setNotice("");
   }
-  async function submitAction(e: FormEvent) {
+  async function submitAction(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); if (!action || busy) return;
     const organizer = action === "cancelled" || action === "postponed";
     if (!confirmed || (!organizer && !isValidText(note, 500))) { setActionError("Confirm the action and enter a reason of 1–500 characters."); return; }

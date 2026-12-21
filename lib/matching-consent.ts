@@ -6,7 +6,6 @@ export const MATCHING_CONSENT_WORDING = {
   fr: 'J’accepte qu’Amourette utilise mon genre et mes préférences pour le matching.',
   es: 'Acepto que Amourette use mi género y mis preferencias para el matching.',
 } as const;
-export type ConsentLocale = keyof typeof MATCHING_CONSENT_WORDING;
 // Scrub legacy scalar drafts on every application entry, including accounts
 // that already have a profile and never revisit the onboarding resume path.
 export function purgeStoredMatchingAnswers() {

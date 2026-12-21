@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { MoreHorizontal } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ensureAnonSession } from "@/lib/auth";
 import type { Database } from "@/lib/database.types";
 import { browserLocale, localeForCity, t } from "@/lib/strings";
@@ -1030,7 +1030,7 @@ function MatchChat({ matchId }: { matchId: string }) {
     await deliverMessage(message, true);
   }
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
+  function sendMessage(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     // Sending must never close the keyboard. iOS blurs the field on implicit
     // form submission (the keyboard's own "send" key), and it only reopens the
@@ -1130,7 +1130,7 @@ function MatchChat({ matchId }: { matchId: string }) {
 
   // The form is itself the confirmation, as in the room: no browser dialog on
   // top of it, and the reason is optional (a default already sits in blockReason).
-  async function submitBlock(event: FormEvent<HTMLFormElement>) {
+  async function submitBlock(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!other) return;
     // A report with the reason "Other" needs its note: show the field it asks for.
@@ -1149,7 +1149,7 @@ function MatchChat({ matchId }: { matchId: string }) {
     setErrorMsg("");
   }
 
-  async function submitReport(event: FormEvent<HTMLFormElement>) {
+  async function submitReport(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!me || !other || !match || reportInFlight.current) return;
 

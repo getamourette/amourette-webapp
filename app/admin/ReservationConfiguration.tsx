@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import type { LaunchOverview } from "@/lib/launch-operations";
 import { isoToVenueLocalInput, nextVenueRegistrationSlot } from "@/lib/venue-time";
@@ -19,7 +19,7 @@ export function Configuration({ overview, nightId, timezone, startsAt, frozen, i
   const [openingError, setOpeningError] = useState(initialOpeningError ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  async function save(e: FormEvent) {
+  async function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
     const { errors, payload } = validateReservationConfiguration({ opens, capacity, amount, currency, policy }, timezone, overview.allocations, { startsAt, now: Math.max(Date.now(), Date.parse(overview.now)), frozen });

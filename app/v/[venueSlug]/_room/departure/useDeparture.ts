@@ -92,4 +92,3 @@ export function useDeparture(
     feedback, openFeedback, closeFeedback, departedFeedback,
   };
 }
-export type Departure = ReturnType<typeof useDeparture>;

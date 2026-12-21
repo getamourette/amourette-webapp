@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type SubmitEvent, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
 import { t, type Locale } from "@/lib/strings";
 import { GENDERS, type Gender } from "@/lib/profile";
@@ -88,7 +88,7 @@ export function EventBooking({ night, initial, channel }: { night: string; initi
   const device = hydrated || !event ? undefined : event.timezone;
   const late = event ? lateAcknowledgementRequired(event.now, event.cancellation_deadline) : false;
   const full = event?.status === "open" && event.available === 0;
-  async function reserve(e: FormEvent) {
+  async function reserve(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); if (submitting.current || !event) return;
     // Same rules as the server parser, checked first only to say which field to correct.
     const fields: Field[] = [];
@@ -124,7 +124,7 @@ export function EventBooking({ night, initial, channel }: { night: string; initi
       else fail(e instanceof BookingError && e.status === 429 ? s.rate : s.error);
     } finally { if (!leaving) { submitting.current = false; setBusy(false); } }
   }
-  async function join(e: FormEvent) {
+  async function join(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); if (submitting.current) return; submitting.current = true; setBusy(true); setError("");
     try { await bookingRequest("waitlist", { night, email, locale }); setJoined(true); }
     catch (e) { fail(e instanceof BookingError && e.status === 409 ? s.waitlistChanged : e instanceof BookingError && e.status === 429 ? s.rate : s.error); setVersion(v => v + 1); }

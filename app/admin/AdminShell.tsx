@@ -8,7 +8,7 @@ import { ReportAlert, useOpenReports } from "./ReportAlert";
 import { MailAlert, useMailProblems } from "./MailAlert";
 import styles from "./AdminShell.module.css";
 
-import { FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { PasswordFields } from "@/app/admin/PasswordFields";
 import { Modal } from "@/components/ui/modal";
@@ -163,7 +163,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     setGate(await resolveGate());
   }
 
-  async function handleSignIn(event: FormEvent) {
+  async function handleSignIn(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setSigningIn(true);
@@ -228,7 +228,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     setPasswordError("");
   }
 
-  async function handlePasswordChange(event: FormEvent) {
+  async function handlePasswordChange(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setPasswordError("");
 

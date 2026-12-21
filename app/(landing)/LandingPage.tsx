@@ -171,7 +171,7 @@ function SoonTicket({ locale, loading }: { locale: Locale; loading: boolean }) {
   // The form is replaced by the confirmation: keep focus on the page.
   useEffect(() => { if (saved) result.current?.focus(); }, [saved]);
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (status === "sending") return;
     if (!isValidEmail(email)) { setStatus("invalid"); return; }

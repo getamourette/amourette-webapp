@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type SubmitEvent, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import { isLaunchThreshold } from "@/lib/input-validation";
 import { validateNightSchedule, type OverlapNight } from "@/lib/admin-night-creation";
@@ -53,7 +53,7 @@ export function NightScheduleDialog({ venue, nights, overlapNights = nights, nig
     { date: nightDate, entry: entryTime, launch: launchTime, close: closeTime, threshold }, scheduleZone, selectedId, overlapNights, nightId,
   ), [nightDate, entryTime, launchTime, closeTime, threshold, scheduleZone, selectedId, overlapNights, nightId]);
 
-  async function saveNight(event: FormEvent) {
+  async function saveNight(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !venue || missingNight) return;
     if (frozen || (editingNight && isNightScheduleLocked(editingNight))) { setError("This night is now locked. Its schedule cannot be changed."); return; }

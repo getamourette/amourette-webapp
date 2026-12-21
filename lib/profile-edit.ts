@@ -4,7 +4,6 @@ export type PreferenceValues = { gender: Gender; interested_in: Gender[] };
 export type ProfileEditState = PreferenceValues & {
   version: string | null; available_at: string | null; server_now: string;
 };
-export type PreferenceStatus = 'saved' | 'unchanged' | 'stale' | 'cooldown';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const timestamp = (value: unknown): value is string => typeof value === 'string' &&
   value.length <= 40 && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value));

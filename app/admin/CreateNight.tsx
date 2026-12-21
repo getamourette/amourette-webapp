@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type SubmitEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -90,7 +90,7 @@ function CreationForm({ venues, initialVenue }: { venues: CreationVenue[]; initi
     if (!mode) return { mode: "Choose reservations with deposit or walk-in only." };
     return mode === "reservations" ? validateReservationConfiguration(reservation, zone, 0, { startsAt: validation.instants?.[0] ?? "", now: at }).errors : {};
   }
-  async function submit(event: FormEvent) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
     const submittedAt = Date.now();
