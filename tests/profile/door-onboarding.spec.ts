@@ -250,7 +250,7 @@ test('Join tonight stays reachable after an upload error on a small screen', asy
   const join = await reachConfirmation(page);
   await page.setViewportSize({ width: 320, height: 460 });
   await join.click();
-  await expect(page.getByText(s.photoUploadFailed, { exact: true })).toBeVisible();
+  await expect(page.getByText(s.photoPrepareFailed, { exact: true })).toBeVisible();
   // A guest's own scroll gesture, not scrollIntoView(): script can scroll a
   // clipped container that a finger cannot.
   if (browserName === 'webkit') {

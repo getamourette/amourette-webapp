@@ -6,7 +6,9 @@ import { convertHeic } from '../lib/server/heic-conversion.ts';
 // @ts-expect-error -- Node source entry.
 import { preparePhoto, prepareRoundPhoto } from '../lib/server/prepare-photo.ts';
 // @ts-expect-error -- Node source entry.
-import { hasHeicBrand, normalizePhotoFileType } from '../lib/heic.ts';
+import { hasHeicBrand } from '../lib/heic.ts';
+// @ts-expect-error -- Node source entry.
+import { readSelectedPhoto } from '../lib/photo-selection.ts';
 // @ts-expect-error -- Node source entry.
 import { signPhotoTicket, verifyPhotoTicket, signHeicPreviewTicket, verifyHeicPreviewTicket, parseHeicPreviewManifest } from '../lib/server/photo-ticket.ts';
 
@@ -16,10 +18,13 @@ const png = async (file: File) => Buffer.from(await (await convertHeic(file)).ar
 const raw = (data: Buffer) => sharp(data, { ignoreIcc: true }).toColourspace('rgb16').raw({ depth: 'ushort' }).toBuffer();
 const source = bytes('p3-10');
 assert.ok(hasHeicBrand(source.subarray(0, 4096)));
-assert.equal((await normalizePhotoFileType(photo('p3-10', ''))).type, 'image/heic');
-assert.equal((await normalizePhotoFileType(photo('p3-10', 'application/octet-stream'))).type, 'image/heic');
+assert.equal((await readSelectedPhoto(photo('p3-10', ''))).type, 'image/heic');
+assert.equal((await readSelectedPhoto(photo('p3-10', 'application/octet-stream'))).type, 'image/heic');
 const renamed = new File([new Uint8Array([1, 2, 3])], 'fake.heic', { type: '' });
-assert.equal((await normalizePhotoFileType(renamed)).type, '');
+assert.equal((await readSelectedPhoto(renamed)).type, '');
+// A HEIC under any other name still takes the server conversion (#672).
+assert.equal((await readSelectedPhoto(photo('p3-10', 'image/jpeg'))).type, 'image/heic');
+assert.equal((await readSelectedPhoto(photo('p3-10', 'image/heif'))).type, 'image/heif');
 const converted = await png(photo('p3-10'));
 const metadata = await sharp(converted).metadata();
 assert.equal(metadata.width, 128); assert.equal(metadata.height, 96);
