@@ -4,16 +4,19 @@ import { testTextModerationConcurrency } from './test-text-moderation-concurrenc
 import { testNameConcurrency } from './test-name-concurrency.mjs';
 import { testProfileEditConcurrency } from './test-profile-edit-concurrency.mjs';
 import { testParticipantConcurrency } from './test-participant-concurrency.mjs';
+import { testLockOrderConcurrency } from './test-lock-order-concurrency.mjs';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { setImmediate } from 'node:timers/promises';
 import pg from 'pg';
 import { installLikeSchema,seedPair,token,command } from './like-test-database.mjs';
+import { localTestServer,assertDisposableServer } from './replayed-test-database.mjs';
 
-// Deliberately accept only a loopback, disposable PostgreSQL 17 database.
-const url = new URL(process.env.LIKE_TEST_DATABASE_URL ?? 'postgres://postgres:test@127.0.0.1:55431/like_test');
-assert.ok(['localhost','127.0.0.1','[::1]'].includes(url.hostname),'Only a disposable local PostgreSQL server is allowed');
-const clients = Array.from({length:3},()=>new pg.Client({connectionString:url.href}));
+// Deliberately accept only a loopback, disposable PostgreSQL 17 database. The URL
+// is read offline into explicit connection fields before any client exists: a
+// client given the URL itself would follow a `?host=` parameter somewhere else.
+const server = localTestServer(process.env.LIKE_TEST_DATABASE_URL ?? 'postgres://postgres:test@127.0.0.1:55431/like_test');
+const clients = Array.from({length:3},()=>new pg.Client(server));
 const [observer,one,two]=clients;
 const timings=[];
 async function waitFor(predicate,label) {
@@ -32,6 +35,8 @@ const counts=async(night)=>(await observer.query(`select (select count(*)::int f
 try {
  await Promise.all(clients.map(c=>c.connect()));
  assert.equal(Math.floor(Number((await observer.query('show server_version_num')).rows[0].server_version_num)/10000),17);
+ // A server that holds a database nobody expects is not a disposable one.
+ await assertDisposableServer(observer,server);
  // Fail instead of clearing an existing schema. CI starts an empty service.
  assert.equal((await observer.query("select to_regclass('public.profiles') present")).rows[0].present,null,'Use a fresh test database');
  await installLikeSchema(observer);
@@ -181,6 +186,8 @@ try {
  await testTextModerationConcurrency(observer,one,two,blocked);
  await testLaunchConcurrency(observer,one,two,blocked,waitFor);
  await testFirstNightEndConcurrency(observer,one,two,blocked);
+ // Its own scratch database on the same server: every migration, replayed.
+ await testLockOrderConcurrency(server);
  console.log('PostgreSQL 17 concurrency: pair locks, receipts, two writers, safety, venue deletion cascade, heartbeat, expiry and single match/event passed.');
 } finally {
  // Roll back holders first to release any pending waiter after a failed assertion.
