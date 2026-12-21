@@ -43,7 +43,7 @@ export function SurveyView() {
     });
   }, []);
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!link || busy) return;
     if (!nextNight && Object.values(answers).every(answer => answer === null)) { setError("empty"); return; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { createVenueSlug, isValidText, isVenueSlug, VENUE_NAME_MAX_LENGTH } from "@/lib/input-validation";
@@ -23,7 +23,7 @@ export function VenueDetailsForm({ venue, onSaved, onIdentitySaved, onCancel }: 
   const submitting = useRef(false);
   const [error, setError] = useState("");
 
-  async function save(event: FormEvent) {
+  async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || venue?.is_test_venue) return;
     if (!isValidText(name, VENUE_NAME_MAX_LENGTH)) { setError("Venue name must contain 1 to 120 characters."); return; }

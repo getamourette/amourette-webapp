@@ -3,7 +3,7 @@
 import { BrandLogo } from "@/app/BrandLogo";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import { PasswordFields } from "@/app/admin/PasswordFields";
 import { resolveAdminRecoveryGate } from "@/lib/admin-password-recovery";
 import { secondFactorState } from "@/lib/admin-two-factor";
@@ -64,7 +64,7 @@ export default function ResetPasswordClient() {
     setGate("invalid");
   }
 
-  async function handleReset(event: FormEvent) {
+  async function handleReset(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 

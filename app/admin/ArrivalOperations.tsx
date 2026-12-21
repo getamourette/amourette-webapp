@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from "react";
 import { Camera, ArrowLeft, RefreshCw, CircleCheck, CircleCheckBig, TriangleAlert, CircleX, CircleHelp, ScanLine, type LucideIcon } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { isRecord, isValidText } from "@/lib/input-validation";
@@ -181,7 +181,7 @@ export function ArrivalOperations({ nightId, nightOpensAt, venueId, venueName, t
   const canVerify = selected?.availability === "open" && selected.arrival !== "verified";
   const leave = (run: () => void) => { if (canVerify && !uncertain) setLeaving({ run }); else run(); };
 
-  async function search(event?: FormEvent, after?: string) {
+  async function search(event?: SubmitEvent<HTMLFormElement>, after?: string) {
     event?.preventDefault();
     if (operation.current) return;
     if (!isValidText(query, 254, false)) { setSearchError("Use at most 254 characters for the first name, email or reference."); return; }
@@ -209,7 +209,7 @@ export function ArrivalOperations({ nightId, nightOpensAt, venueId, venueName, t
     } catch { if (alive.current) { setUncertain(true); setError("The current record could not be checked. Reconnect and refresh the result before continuing."); } }
     finally { operation.current = false; if (alive.current) setBusy(false); }
   }
-  async function submit(event: FormEvent) { event.preventDefault(); await record(); }
+  async function submit(event: SubmitEvent<HTMLFormElement>) { event.preventDefault(); await record(); }
   async function confirmAndLeave() {
     const pending = leaving, name = selected?.first_name;
     setLeaving(null);

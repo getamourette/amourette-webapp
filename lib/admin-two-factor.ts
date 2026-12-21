@@ -3,8 +3,6 @@
 // verified authenticators, since each device enrolled separately has its own
 // secret and a code matches only one of them.
 
-export const TOTP_CODE_DIGITS = 6;
-
 // An authenticator shows the code as "123 456"; spaces are a display artifact.
 // Anything other than exactly six ASCII digits after removing them is refused
 // before a request is sent.

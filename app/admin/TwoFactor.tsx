@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { normalizeTotpCode, verifyTotpCode } from "@/lib/admin-two-factor";
 
@@ -40,7 +40,7 @@ export function TwoFactorChallenge({ onVerified, onSignOut, framed = true }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setBusy(true);
@@ -100,7 +100,7 @@ export function TwoFactorSetup({ required, onDone, onCancel }: {
     return () => { active = false; };
   }, []);
 
-  async function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!enrollment) return;
     setError("");

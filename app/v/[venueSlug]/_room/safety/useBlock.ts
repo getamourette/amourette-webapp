@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useState, type SubmitEvent } from "react";
 import { isValidText, SAFETY_NOTE_MAX_LENGTH } from "@/lib/input-validation";
 import type { ReportReason } from "@/lib/report";
 import { supabase } from "@/lib/supabase";
@@ -75,7 +75,7 @@ export function useBlock(
 
   // The modal is itself the confirmation step now (no native window.confirm),
   // and the reason is optional — a default already sits in `reason`.
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!target || report.isSending()) return;
     // The report goes first: the block removes this person from the screen.

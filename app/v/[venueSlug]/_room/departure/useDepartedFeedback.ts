@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type SubmitEvent } from "react";
 import { isValidText, VENUE_FEEDBACK_MAX_LENGTH } from "@/lib/input-validation";
 import { supabase } from "@/lib/supabase";
 import type { RoomSession } from "../live/room-session";
@@ -22,7 +22,7 @@ export function useDepartedFeedback(session: RoomSession, s: RoomStrings) {
     setOffer(next);
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const target = offerRef.current;
     if (!target || state !== "idle") return;

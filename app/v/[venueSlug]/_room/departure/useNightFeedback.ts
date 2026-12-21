@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { isValidText, VENUE_FEEDBACK_MAX_LENGTH } from "@/lib/input-validation";
 import { supabase } from "@/lib/supabase";
 import { venueEffect } from "@/lib/venue-session";
@@ -61,7 +61,7 @@ export function useNightFeedback(
     setError("");
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const signal = session.signal;
     if (signal.aborted) return;

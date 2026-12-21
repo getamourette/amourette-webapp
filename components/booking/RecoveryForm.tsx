@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import type { Locale } from "@/lib/strings";
 import { isValidEmail } from "@/lib/input-validation";
 import { bookingStrings } from "@/lib/booking-strings";
@@ -8,7 +8,7 @@ import styles from "./booking.module.css";
 export function RecoveryForm({ night, locale }: { night: string; locale: Locale }) {
   const s = bookingStrings[locale];
   const [email, setEmail] = useState(""); const [busy, setBusy] = useState(false); const [sent, setSent] = useState(false); const [error, setError] = useState("");
-  async function submit(e: FormEvent) {
+  async function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault(); if (busy) return;
     if (!isValidEmail(email)) { setError(s.invalid); return; }
     setBusy(true); setError("");

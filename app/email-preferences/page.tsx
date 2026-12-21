@@ -3,7 +3,7 @@
 import { BrandLogo } from "@/app/BrandLogo";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import { LanguageSelector } from "@/app/LanguageSelector";
 import { ensureAnonSession } from "@/lib/auth";
 import { emailPreferenceStrings } from "@/lib/email-preference-strings";
@@ -39,7 +39,7 @@ export default function EmailPreferencesPage() {
     return () => { active = false; };
   }, [s.error]);
 
-  async function subscribe(event: FormEvent) {
+  async function subscribe(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!consent) return;
     setSaving(true); setError("");

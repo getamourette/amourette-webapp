@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type SubmitEvent } from "react";
 import { isValidText, SAFETY_NOTE_MAX_LENGTH } from "@/lib/input-validation";
 import { readSeenTonight, rememberSeenTonight, reportOutcome, type ReportReason, type SeenPerson } from "@/lib/report";
 import { supabase } from "@/lib/supabase";
@@ -106,7 +106,7 @@ export function useReport(
     if (next.trim()) setNoteError("");
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     if (session.signal.aborted) return;
     event.preventDefault();
     if (!me || !target) return;
